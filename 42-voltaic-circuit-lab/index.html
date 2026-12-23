@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Voltaic Circuit Lab</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0b1622;
+      font-family: 'Chakra Petch', sans-serif;
+      color: #e6f4f8;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Field Journal Drawer Overlay */
+    #journal-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      background: rgba(6, 14, 24, 0);
+      transition: background 0.2s ease;
+    }
+
+    #journal-overlay.open {
+      pointer-events: auto;
+      background: rgba(6, 14, 24, 0.72);
+    }
+
+    #journal-panel {
+      display: none;
+      width: min(760px, 94vw);
+      max-height: min(620px, 88dvh);
+      background: linear-gradient(180deg, #102436 0%, #0b1926 100%);
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 0 1px #0f2c42, 0 20px 50px rgba(0, 0, 0, 0.75);
+      border-radius: 8px;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #journal-overlay.open #journal-panel {
+      display: flex;
+    }
+
+    .journal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: #0c1d2c;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.35);
+      gap: 12px;
+    }
+
+    .journal-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #7dd3fc;
+      text-transform: uppercase;
+    }
+
+    .journal-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: #f59e0b;
+    }
+
+    .journal-close {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 8px 16px;
+      background: #16324a;
+      border: 1px solid #38bdf8;
+      border-radius: 5px;
+      color: #e0f2fe;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+
+    .journal-close:hover,
+    .journal-close:active {
+      background: #0284c7;
+      color: #ffffff;
+    }
+
+    .journal-body {
+      padding: 14px 18px 18px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 12px;
+    }
+
+    .journal-formula-bar {
+      grid-column: 1 / -1;
+      background: rgba(14, 38, 58, 0.9);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 6px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .journal-formula-eq {
+      font-family: 'Space Mono', monospace;
+      font-size: 14px;
+      color: #fde68a;
+    }
+
+    .journal-oc-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 4px;
+      letter-spacing: 0.05em;
+    }
+
+    .journal-oc-badge.unlocked {
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid #34d399;
+      color: #6ee7b7;
+    }
+
+    .journal-oc-badge.locked {
+      background: rgba(100, 116, 139, 0.25);
+      border: 1px solid #64748b;
+      color: #cbd5e1;
+    }
+
+    .note-card {
+      background: rgba(13, 32, 49, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 6px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .note-card.locked {
+      opacity: 0.62;
+      border-style: dashed;
+      border-color: rgba(148, 163, 184, 0.4);
+    }
+
+    .note-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .note-metal {
+      font-size: 16px;
+      font-weight: 700;
+      color: #e0f2fe;
+    }
+
+    .note-e0 {
+      font-family: 'Space Mono', monospace;
+      font-size: 14px;
+      color: #38bdf8;
+      background: rgba(2, 132, 199, 0.2);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .note-rxn {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: #a5f3fc;
+      line-height: 1.45;
+    }
+
+    .note-desc {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="journal-overlay" aria-hidden="true">
+    <div id="journal-panel" role="dialog" aria-label="Electrochemical Field Notes">
+      <div class="journal-header">
+        <div>
+          <h2 class="journal-title">Electrochemical Field Journal</h2>
+          <div class="journal-sub" id="journal-progress">DATA NOTES: 0 / 5 COLLECTED</div>
+        </div>
+        <button type="button" class="journal-close" id="journal-close-btn">CLOSE</button>
+      </div>
+      <div class="journal-body" id="journal-body"></div>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

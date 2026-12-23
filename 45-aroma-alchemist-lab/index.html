@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Aroma Alchemist Lab</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Varela Round';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: rgba(252, 246, 232, 0.94);
+      --parchment-strong: rgba(254, 249, 238, 0.98);
+      --parchment-dark: rgba(239, 226, 200, 0.95);
+      --ink: #2c2117;
+      --ink-soft: #5a4634;
+      --brass: #b8893a;
+      --brass-bright: #e0b354;
+      --brass-dark: #7d5921;
+      --sage: #3f6b4b;
+      --sage-light: #e5f0e6;
+      --rose: #c75b6b;
+      --amber: #d97b29;
+      --shadow: 0 6px 18px rgba(44, 28, 12, 0.24);
+      --font-display: 'Spectral', Georgia, serif;
+      --font-ui: 'Varela Round', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #4e3620;
+      font-family: var(--font-ui);
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Botanical Overlay */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .stat-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .parchment-pill {
+      background: var(--parchment);
+      border: 2px solid var(--brass);
+      border-radius: 999px;
+      padding: 6px 14px;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 15px;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+
+    .parchment-pill .val {
+      font-family: var(--font-display);
+      font-size: 17px;
+      color: var(--brass-dark);
+    }
+
+    .fair-pill {
+      background: linear-gradient(135deg, #fff2d6, #f8d29c);
+      border-color: var(--amber);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .fair-pill:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(180, 90, 20, 0.3);
+    }
+    .fair-pill.active {
+      background: linear-gradient(135deg, #ffe0a8, #f29f4b);
+      color: #3a1a05;
+      animation: pulseGlow 1.8s infinite ease-in-out;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(224, 145, 52, 0.55), var(--shadow); }
+      50% { box-shadow: 0 0 0 7px rgba(224, 145, 52, 0), var(--shadow); }
+    }
+
+    .action-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .btn-botanical {
+      font-family: var(--font-ui);
+      font-size: 14px;
+      color: var(--ink);
+      background: var(--parchment-strong);
+      border: 2px solid var(--brass);
+      border-radius: 12px;
+      padding: 8px 14px;
+      min-height: 40px;
+      cursor: pointer;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.12s ease, background 0.12s ease;
+      position: relative;
+    }
+    .btn-botanical:hover {
+      background: #fffdf7;
+      transform: translateY(-1px);
+    }
+    .btn-botanical:active {
+      transform: translateY(1px);
+    }
+    .btn-botanical.primary {
+      background: linear-gradient(180deg, #f4cf7a, #d89f3c);
+      border-color: var(--brass-dark);
+      color: #2c1b07;
+      font-family: var(--font-display);
+      font-size: 16px;
+    }
+    .btn-botanical.sage {
+      background: linear-gradient(180deg, #5d8f69, #3f6b4b);
+      border-color: #284730;
+      color: #fdf9ef;
+    }
+
+    .badge-dot {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #d94b4b;
+      border: 2px solid #fff8ea;
+      display: none;
+    }
+    .badge-dot.visible { display: block; }
+
+    /* Side Panels Container (keeps center workbench wide open) */
+    .side-rails {
+      flex: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 10px 0 8px 0;
+      gap: 12px;
+      min-height: 0;
+      pointer-events: none;
+    }
+
+    /* Left: Customer Orders */
+    .orders-rail {
+      width: 256px;
+      max-height: calc(100dvh - 210px);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+      padding-right: 4px;
+    }
+
+    .rail-header {
+      font-family: var(--font-display);
+      font-size: 15px;
+      letter-spacing: 0.4px;
+      color: #fff6e2;
+      text-shadow: 0 2px 5px rgba(35, 20, 8, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+
+    .order-card {
+      background: var(--parchment);
+      border: 2px solid var(--brass);
+      border-radius: 14px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow);
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      position: relative;
+    }
+    .order-card.rush {
+      border-color: var(--amber);
+      background: linear-gradient(180deg, rgba(255, 245, 224, 0.97), rgba(252, 227, 186, 0.96));
+    }
+    .order-card.ready {
+      border-color: #2f8f4e;
+      box-shadow: 0 0 16px rgba(230, 184, 62, 0.75), var(--shadow);
+      cursor: pointer;
+    }
+    .order-card.ready:hover {
+      transform: translateX(3px);
+    }
+
+    .order-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .order-scent {
+      font-family: var(--font-display);
+      font-size: 16px;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+    .order-reward {
+      font-size: 13px;
+      color: var(--brass-dark);
+      white-space: nowrap;
+      font-weight: bold;
+    }
+    .order-chem {
+      font-size: 12px;
+      color: var(--sage);
+      margin-top: 2px;
+    }
+    .order-hint {
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin-top: 5px;
+      padding-top: 5px;
+      border-top: 1px dashed rgba(138, 102, 48, 0.35);
+      line-height: 1.35;
+    }
+    .order-timer-track {
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(120, 75, 20, 0.18);
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    .order-timer-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #e08b2c, #d94b3d);
+      border-radius: 99px;
+      transition: width 0.2s linear;
+    }
+    .order-serve-tag {
+      margin-top: 7px;
+      background: linear-gradient(180deg, #5d8f69, #3f6b4b);
+      color: #fffaf0;
+      text-align: center;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    /* Right: Molecular Inspector & Carbon Skeleton Picker */
+    .inspector-rail {
+      width: 248px;
+      max-height: calc(100dvh - 210px);
+      overflow-y: auto;
+      background: var(--parchment);
+      border: 2px solid var(--brass);
+      border-radius: 16px;
+      padding: 11px 12px;
+      box-shadow: var(--shadow);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .inspector-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      color: var(--ink);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(184, 137, 58, 0.4);
+      padding-bottom: 5px;
+    }
+
+    .skeleton-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .skel-btn {
+      font-family: var(--font-ui);
+      font-size: 12px;
+      padding: 6px 6px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(150, 112, 52, 0.5);
+      background: rgba(255, 252, 244, 0.9);
+      color: var(--ink);
+      cursor: pointer;
+      text-align: center;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .skel-btn:hover {
+      background: #fff6e0;
+      border-color: var(--brass);
+    }
+    .skel-btn.active {
+      background: linear-gradient(180deg, #f3d286, #dba649);
+      border-color: var(--brass-dark);
+      color: #2b1a06;
+      font-weight: bold;
+    }
+
+    .prop-box {
+      background: rgba(240, 229, 204, 0.72);
+      border-radius: 10px;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12.5px;
+    }
+    .prop-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .prop-label {
+      color: var(--ink-soft);
+    }
+    .prop-value {
+      color: var(--ink);
+      font-weight: bold;
+      text-align: right;
+    }
+
+    .meter-track {
+      height: 7px;
+      background: rgba(90, 68, 42, 0.18);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #6ba6c9, #548c68, #d9893d);
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+
+    .inspector-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .inspector-actions .btn-botanical {
+      flex: 1;
+      justify-content: center;
+      padding: 7px 8px;
+      font-size: 13px;
+      min-height: 36px;
+    }
+
+    /* Toast / Lab Feedback Banner */
+    #toast-banner {
+      position: fixed;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: var(--parchment-strong);
+      border: 2px solid var(--brass);
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 14px;
+      color: var(--ink);
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 25;
+      max-width: 90vw;
+      text-align: center;
+    }
+    #toast-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Title Screen Overlay (over live animated workbench) */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(66, 44, 20, 0.28), rgba(34, 22, 10, 0.62));
+      padding: 20px;
+      pointer-events: auto;
+      transition: opacity 0.28s ease;
+    }
+    #title-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .title-card {
+      background: linear-gradient(180deg, rgba(254, 249, 237, 0.97), rgba(244, 232, 205, 0.96));
+      border: 3px solid var(--brass);
+      border-radius: 24px;
+      padding: 28px 34px;
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(28, 16, 6, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+      position: relative;
+    }
+    .title-crest {
+      width: 84px;
+      height: 84px;
+      object-fit: contain;
+      margin: -4px auto 6px;
+      filter: drop-shadow(0 6px 10px rgba(80, 48, 12, 0.28));
+    }
+    .title-card h1 {
+      font-family: var(--font-display);
+      font-size: clamp(30px, 4.5vw, 42px);
+      margin: 0 0 6px;
+      color: var(--ink);
+      line-height: 1.1;
+    }
+    .title-subtitle {
+      font-size: 15px;
+      color: var(--sage);
+      margin: 0 0 14px;
+    }
+    .title-desc {
+      font-size: 14px;
+      color: var(--ink-soft);
+      line-height: 1.5;
+      margin: 0 0 20px;
+    }
+    .title-cta {
+      font-family: var(--font-display);
+      font-size: 20px;
+      padding: 13px 34px;
+      border-radius: 999px;
+      border: 2px solid var(--brass-dark);
+      background: linear-gradient(180deg, #f6d586, #d99d38);
+      color: #2b1905;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(130, 84, 18, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      min-height: 48px;
+    }
+    .title-cta:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px rgba(130, 84, 18, 0.45);
+    }
+
+    /* Modals (Upgrades & Lab Guide) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      background: rgba(34, 22, 10, 0.56);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-panel {
+      background: var(--parchment-strong);
+      border: 3px solid var(--brass);
+      border-radius: 20px;
+      padding: 20px 22px;
+      max-width: 560px;
+      width: 100%;
+      max-height: 85dvh;
+      overflow-y: auto;
+      box-shadow: 0 18px 46px rgba(24, 14, 5, 0.5);
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-bottom: 1.5px solid rgba(184, 137, 58, 0.4);
+      padding-bottom: 8px;
+    }
+    .modal-head h2 {
+      font-family: var(--font-display);
+      font-size: 24px;
+      margin: 0;
+    }
+    .upgrade-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .upgrade-row {
+      background: rgba(241, 230, 206, 0.72);
+      border: 1.5px solid rgba(184, 137, 58, 0.5);
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .upgrade-info h3 {
+      font-family: var(--font-display);
+      font-size: 16px;
+      margin: 0 0 3px;
+    }
+    .upgrade-info p {
+      font-size: 13px;
+      color: var(--ink-soft);
+      margin: 0;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+    .guide-item {
+      background: rgba(241, 230, 206, 0.65);
+      border-left: 4px solid var(--brass);
+      border-radius: 8px;
+      padding: 8px 11px;
+    }
+    .guide-item strong {
+      color: var(--brass-dark);
+    }
+
+    /* Compact responsive adjustments for narrow/phone screens */
+    @media (max-width: 960px) {
+      .orders-rail { width: 204px; }
+      .inspector-rail { width: 204px; padding: 8px 9px; }
+      .order-card { padding: 8px 9px; }
+      .order-scent { font-size: 14px; }
+      .parchment-pill { padding: 4px 10px; font-size: 13px; }
+      .btn-botanical { padding: 6px 10px; font-size: 13px; min-height: 36px; }
+    }
+
+    @media (max-height: 460px) {
+      #hud-root { padding: 6px 10px; }
+      .orders-rail, .inspector-rail { max-height: calc(100dvh - 122px); }
+      .orders-rail { width: 184px; }
+      .inspector-rail { width: 196px; gap: 4px; padding: 6px 8px; }
+      .inspector-title { font-size: 13px; padding-bottom: 3px; }
+      .skeleton-grid { grid-template-columns: 1fr 1fr 1fr; gap: 3px; }
+      .skel-btn { font-size: 10.5px; padding: 4px 2px; }
+      .prop-box { padding: 5px 7px; gap: 3px; font-size: 11px; }
+      #prop-hint { display: none; }
+      .inspector-actions .btn-botanical { min-height: 28px; padding: 4px 6px; font-size: 11.5px; }
+      .order-hint { font-size: 11px; }
+      .title-card { padding: 16px 22px; }
+      .title-crest { width: 52px; height: 52px; }
+      .title-desc { margin-bottom: 12px; font-size: 13px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="hud-root" aria-live="polite">
+    <header class="top-bar">
+      <div class="stat-cluster">
+        <div class="parchment-pill" title="Boutique Coins">
+          <span>Coins</span>
+          <span class="val" id="hud-coins">0</span>
+        </div>
+        <div class="parchment-pill" title="Perfumer Reputation">
+          <span>Rep</span>
+          <span class="val" id="hud-rep">0</span>
+        </div>
+        <div class="parchment-pill" title="Orders Completed">
+          <span>Crafted</span>
+          <span class="val" id="hud-crafted">0</span>
+        </div>
+        <button class="parchment-pill fair-pill" id="btn-fair" type="button" title="Trigger Autumn Harvest Fair Rush">
+          <span id="fair-label">Autumn Fair</span>
+        </button>
+      </div>
+
+      <div class="action-cluster">
+        <button class="btn-botanical" id="btn-upgrades" type="button">
+          <span>Glassware</span>
+          <span class="badge-dot" id="upgrade-dot"></span>
+        </button>
+        <button class="btn-botanical" id="btn-guide" type="button">Lab Guide</button>
+        <button class="btn-botanical" id="btn-mute" type="button" aria-label="Toggle Audio">Sound On</button>
+      </div>
+    </header>
+
+    <div class="side-rails">
+      <aside class="orders-rail" id="orders-rail">
+        <div class="rail-header">
+          <span>Boutique Orders</span>
+          <span id="orders-status" style="font-size:12px;opacity:0.9;"></span>
+        </div>
+        <div id="orders-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </aside>
+
+      <aside class="inspector-rail" id="inspector-rail">
+        <div class="inspector-title">
+          <span id="inspector-beaker-label">Beaker #1</span>
+          <span id="inspector-stability" style="font-size:12px;color:#3f6b4b;">Stable</span>
+        </div>
+
+        <div style="font-size:12px;color:var(--ink-soft);">Carbon Skeleton</div>
+        <div class="skeleton-grid" id="skeleton-picker"></div>
+
+        <div class="prop-box">
+          <div class="prop-row">
+            <span class="prop-label">Aroma</span>
+            <span class="prop-value" id="prop-aroma">Neutral Base</span>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Polarity</span>
+            <span class="prop-value" id="prop-polarity">Low (15%)</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill" id="prop-polarity-bar" style="width:15%;"></div>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Solubility</span>
+            <span class="prop-value" id="prop-solubility">Oil-Soluble</span>
+          </div>
+          <div id="prop-hint" style="font-size:11.5px;color:#5a4634;line-height:1.35;margin-top:2px;">
+            Drag or tap a reagent vial onto a glowing bond site.
+          </div>
+        </div>
+
+        <div class="inspector-actions">
+          <button class="btn-botanical" id="btn-clear-beaker" type="button">Rinse</button>
+          <button class="btn-botanical sage" id="btn-stir-beaker" type="button">Stir (Space)</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="toast-banner"></div>
+
+  <!-- Title Overlay over live animated greenhouse workbench -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <img class="title-crest" src="assets/sprites/perfume_bottle.png" alt="Ornate perfume flacon">
+      <h1>Aroma Alchemist Lab</h1>
+      <p class="title-subtitle">Botanical Perfumery &amp; Functional Group Synthesis</p>
+      <p class="title-desc">
+        Step into your sunlit greenhouse studio. Graft <strong>-OH</strong>, <strong>-COOH</strong>, <strong>-COO-</strong>, <strong>-CHO</strong>, and <strong>-NH2</strong> onto organic carbon skeletons, catalyze fruity esterifications, rescue separating brews with your brass stirrer, and craft bespoke botanical fragrances!
+      </p>
+      <button class="title-cta" id="start-btn" type="button">Open the Studio</button>
+    </div>
+  </div>
+
+  <!-- Glassware Upgrades Modal -->
+  <div class="modal-backdrop" id="upgrades-modal">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h2>Glassware Boutique</h2>
+        <button class="btn-botanical" id="close-upgrades" type="button">Close</button>
+      </div>
+      <div class="upgrade-list" id="upgrade-list"></div>
+    </div>
+  </div>
+
+  <!-- Lab Guide Modal -->
+  <div class="modal-backdrop" id="guide-modal">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h2>Botanical Chemistry Guide</h2>
+        <button class="btn-botanical" id="close-guide" type="button">Close</button>
+      </div>
+      <div class="guide-grid">
+        <div class="guide-item">
+          <strong>How to Craft:</strong> Pick a <em>Carbon Skeleton</em> on the right, then drag a reagent vial (or tap a vial, then tap a glowing bond socket inside your beaker) to attach functional groups.
+        </div>
+        <div class="guide-item">
+          <strong>Esterification Reaction:</strong> Combine an Alcohol (<strong>-OH</strong>) and a Carboxylic Acid (<strong>-COOH</strong>) in the same beaker, then tap <strong>Catalyze Ester!</strong> (or press <strong>E</strong>) to form a fragrant Ester (<strong>-COO-</strong>) with bonus coins and pastel scent ribbons!
+        </div>
+        <div class="guide-item">
+          <strong>-OH (Alcohol):</strong> Polar, hydrogen-bonding, water-soluble. Gives fresh botanical &amp; crisp notes.
+        </div>
+        <div class="guide-item">
+          <strong>-COOH (Carboxylic Acid):</strong> Very polar, sharp tangy note. Pair with <strong>-OH</strong> for esterification!
+        </div>
+        <div class="guide-item">
+          <strong>-COO- (Ester):</strong> Moderately polar, oil-soluble. Sweet fruity notes like Banana &amp; Wintergreen.
+        </div>
+        <div class="guide-item">
+          <strong>-CHO (Aldehyde):</strong> Polar, warm sweet notes like Vanilla (Vanillin) and Autumn Cinnamon.
+        </div>
+        <div class="guide-item">
+          <strong>-NH2 (Amine):</strong> Polar &amp; basic. Adds lush floral Jasmine and Citrus Blossom notes.
+        </div>
+        <div class="guide-item">
+          <strong>Emergency Stirrer (Space):</strong> Volatile brews can begin separating. Tap the brass stirring rod or press <strong>Space</strong> before stability drops to zero, or the beaker fizzes out!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

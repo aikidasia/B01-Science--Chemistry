@@ -1,0 +1,72 @@
+{
+  "anims": [
+    {
+      "key": "engineer_run",
+      "type": "frame",
+      "frameRate": 10,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "engineer_run__f000",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_run__f001",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_run__f002",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_run__f003",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_run__f004",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_run__f005",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_run__f006",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_run__f007",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_run__f008",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_run__f009",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_run__f010",
+          "frame": "__BASE"
+        }
+      ]
+    }
+  ],
+  "cycleSeconds": 1.1,
+  "strideHeights": 1.34,
+  "textureSize": [
+    128,
+    128
+  ],
+  "contentBox": [
+    25,
+    35,
+    103,
+    124
+  ],
+  "origin": [
+    0.5,
+    0.9688
+  ]
+}

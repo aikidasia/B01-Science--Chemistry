@@ -1,0 +1,66 @@
+{
+  "engineer_action": {
+    "files": [
+      {
+        "type": "image",
+        "key": "engineer_action__f000",
+        "url": "assets/engineer_action/frame_000.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_action__f001",
+        "url": "assets/engineer_action/frame_001.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_action__f002",
+        "url": "assets/engineer_action/frame_002.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_action__f003",
+        "url": "assets/engineer_action/frame_003.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_action__f004",
+        "url": "assets/engineer_action/frame_004.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_action__f005",
+        "url": "assets/engineer_action/frame_005.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_action__f006",
+        "url": "assets/engineer_action/frame_006.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_action__f007",
+        "url": "assets/engineer_action/frame_007.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_action__f008",
+        "url": "assets/engineer_action/frame_008.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_action__f009",
+        "url": "assets/engineer_action/frame_009.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_action__f010",
+        "url": "assets/engineer_action/frame_010.png"
+      },
+      {
+        "type": "animation",
+        "key": "engineer_action__anims",
+        "url": "assets/engineer_action/animation.json"
+      }
+    ]
+  }
+}

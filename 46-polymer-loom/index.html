@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Polymer Loom</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #09111d;
+      --panel-bg: rgba(11, 21, 36, 0.90);
+      --panel-bg-solid: #0d1a2c;
+      --panel-border: rgba(82, 214, 244, 0.34);
+      --panel-border-strong: rgba(82, 214, 244, 0.65);
+      --text-main: #edf6ff;
+      --text-dim: #9ab3cc;
+      --accent-cyan: #38e4ff;
+      --accent-amber: #ffbe3b;
+      --accent-coral: #ff6b4a;
+      --accent-emerald: #38e59b;
+      --accent-violet: #d95bff;
+      --accent-crimson: #ff3b5c;
+      --font-ui: 'Chakra Petch', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic HUD overlay container */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(9, 17, 29, 0.42) 0%, rgba(7, 13, 24, 0.78) 100%);
+      pointer-events: auto;
+      padding: 20px;
+      text-align: center;
+      transition: opacity 0.25s ease;
+    }
+
+    #title-overlay.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .title-frame {
+      background: linear-gradient(180deg, rgba(14, 27, 46, 0.90) 0%, rgba(9, 18, 32, 0.94) 100%);
+      border: 2px solid var(--panel-border-strong);
+      box-shadow: 0 0 36px rgba(56, 228, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 28px 36px;
+      max-width: 560px;
+      width: 100%;
+    }
+
+    .title-kicker {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      color: var(--accent-cyan);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .title-logo {
+      font-size: clamp(34px, 6vw, 52px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      margin: 0 0 10px 0;
+      line-height: 1.05;
+      color: #ffffff;
+      text-shadow: 0 0 22px rgba(56, 228, 255, 0.45), 0 3px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    .title-sub {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--text-dim);
+      margin: 0 0 22px 0;
+    }
+
+    .btn-primary {
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #06131f;
+      background: linear-gradient(180deg, #5bf0ff 0%, #1bc2e6 100%);
+      border: 2px solid #9ff8ff;
+      border-radius: 9px;
+      padding: 12px 28px;
+      min-height: 46px;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(56, 228, 255, 0.35), 0 4px 10px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    .btn-secondary {
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-main);
+      background: rgba(20, 38, 64, 0.92);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      min-height: 36px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(29, 56, 92, 0.95);
+    }
+
+    .btn-secondary.active {
+      border-color: var(--accent-cyan);
+      background: rgba(34, 108, 146, 0.85);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(56, 228, 255, 0.25);
+    }
+
+    .btn-danger {
+      border-color: rgba(255, 78, 106, 0.55);
+      color: #ffb4c0;
+    }
+
+    .btn-danger:hover {
+      border-color: var(--accent-crimson);
+      background: rgba(110, 24, 42, 0.88);
+    }
+
+    /* Top HUD Bar */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+      padding-left: 44px; /* safe clearance from top-left host Play menu on phones */
+    }
+
+    .hud-plate {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+      backdrop-filter: blur(4px);
+    }
+
+    .contract-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .contract-title-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .contract-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--accent-cyan);
+      text-transform: uppercase;
+    }
+
+    .contract-name {
+      font-size: 16px;
+      font-weight: 700;
+      white-space: nowrap;
+      color: #ffffff;
+    }
+
+    .objectives-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .obj-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(15, 31, 52, 0.92);
+      border: 1px solid rgba(154, 179, 204, 0.35);
+      color: #d7e8fa;
+      white-space: nowrap;
+    }
+
+    .obj-chip.met {
+      background: rgba(20, 78, 56, 0.9);
+      border-color: var(--accent-emerald);
+      color: #b7ffdf;
+    }
+
+    .top-right-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .star-badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--accent-amber);
+      padding: 6px 11px;
+    }
+
+    /* Live Stress Gauges (floating compact telemetry row) */
+    #gauge-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 6px;
+      pointer-events: none;
+    }
+
+    .gauge-card {
+      background: rgba(10, 20, 34, 0.88);
+      border: 1.5px solid rgba(82, 214, 244, 0.32);
+      border-radius: 9px;
+      padding: 5px 11px;
+      min-width: 118px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.38);
+    }
+
+    .gauge-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .gauge-label {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+
+    .gauge-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: #ffffff;
+    }
+
+    .gauge-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.10);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .gauge-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: var(--accent-cyan);
+      transition: width 0.08s linear, background-color 0.15s ease;
+    }
+
+    /* Status / Chemistry Banner */
+    #status-pill {
+      align-self: center;
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #d9f3ff;
+      background: rgba(11, 22, 38, 0.84);
+      border: 1px solid rgba(82, 214, 244, 0.3);
+      border-radius: 99px;
+      padding: 4px 14px;
+      text-align: center;
+      max-width: 90%;
+    }
+
+    /* Bottom Dock */
+    #bottom-dock {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .dock-panel {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 100%;
+    }
+
+    .dock-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-right: 10px;
+      border-right: 1px solid rgba(154, 179, 204, 0.22);
+    }
+
+    .dock-group:last-child {
+      padding-right: 0;
+      border-right: none;
+    }
+
+    .monomer-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px 5px 6px;
+      border-radius: 9px;
+      background: rgba(17, 32, 54, 0.92);
+      border: 1.5px solid rgba(154, 179, 204, 0.28);
+      color: var(--text-main);
+      cursor: pointer;
+      min-height: 44px;
+      font-family: var(--font-ui);
+      transition: border-color 0.15s ease, transform 0.1s ease, background 0.15s ease;
+    }
+
+    .monomer-btn:hover:not(:disabled) {
+      border-color: var(--accent-cyan);
+      transform: translateY(-1px);
+    }
+
+    .monomer-btn.active {
+      border-color: var(--accent-cyan);
+      background: rgba(29, 79, 114, 0.92);
+      box-shadow: 0 0 12px rgba(56, 228, 255, 0.28);
+    }
+
+    .monomer-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .monomer-icon {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .monomer-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.15;
+      text-align: left;
+    }
+
+    .monomer-name {
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .monomer-tag {
+      font-size: 10px;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .run-btn {
+      font-size: 15px;
+      padding: 10px 20px;
+      min-height: 44px;
+      background: linear-gradient(180deg, #4df5aa 0%, #19b875 100%);
+      border-color: #9effd3;
+      box-shadow: 0 0 18px rgba(56, 229, 155, 0.35), 0 4px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    .overdrive-btn {
+      background: linear-gradient(180deg, #ffcf52 0%, #e5861a 100%);
+      border-color: #ffe8a3;
+      color: #1c1002;
+      box-shadow: 0 0 18px rgba(255, 190, 59, 0.35);
+    }
+
+    /* Modals (Result & Contract Selector) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(6, 12, 22, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      background: linear-gradient(180deg, #102038 0%, #0a1526 100%);
+      border: 2px solid var(--panel-border-strong);
+      border-radius: 14px;
+      padding: 20px 24px;
+      max-width: 540px;
+      width: 100%;
+      max-height: 88dvh;
+      overflow-y: auto;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      font-size: 24px;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: 0.04em;
+    }
+
+    .stars-display {
+      font-size: 32px;
+      letter-spacing: 8px;
+      text-align: center;
+      margin: 8px 0 12px 0;
+      color: var(--accent-amber);
+      text-shadow: 0 0 14px rgba(255, 190, 59, 0.45);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .metric-box {
+      background: rgba(15, 31, 52, 0.9);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .metric-box-label {
+      font-size: 10px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .metric-box-val {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      color: #ffffff;
+      margin-top: 3px;
+    }
+
+    .insight-box {
+      background: rgba(18, 44, 68, 0.72);
+      border-left: 3px solid var(--accent-cyan);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #d9eeff;
+      margin: 10px 0 14px 0;
+    }
+
+    .unlock-banner {
+      background: rgba(54, 34, 82, 0.85);
+      border: 1.5px solid var(--accent-violet);
+      border-radius: 8px;
+      padding: 9px 12px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #f3c6ff;
+      text-align: center;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .contract-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .contract-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(16, 32, 54, 0.9);
+      border: 1.5px solid rgba(154, 179, 204, 0.28);
+      cursor: pointer;
+      text-align: left;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    .contract-item:hover {
+      border-color: var(--accent-cyan);
+    }
+
+    .contract-item.active {
+      border-color: var(--accent-emerald);
+      background: rgba(19, 54, 62, 0.92);
+    }
+
+    .contract-item-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .contract-item-desc {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .contract-item-stars {
+      font-size: 16px;
+      color: var(--accent-amber);
+      white-space: nowrap;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Compact responsive adjustments for phones (e.g. 844x390) & narrow panes */
+    @media (max-height: 480px), (max-width: 900px) {
+      #hud-root {
+        padding: 6px 8px;
+      }
+      .hud-plate {
+        padding: 4px 8px;
+      }
+      .contract-name {
+        font-size: 14px;
+      }
+      .obj-chip {
+        font-size: 10px;
+        padding: 2px 6px;
+      }
+      .gauge-card {
+        min-width: 96px;
+        padding: 3px 8px;
+      }
+      .gauge-val {
+        font-size: 12px;
+      }
+      #status-pill {
+        font-size: 11px;
+        padding: 2px 10px;
+      }
+      .monomer-btn {
+        min-height: 38px;
+        padding: 4px 8px 4px 5px;
+      }
+      .monomer-icon {
+        width: 22px;
+        height: 22px;
+      }
+      .monomer-tag {
+        display: none;
+      }
+      .btn-secondary {
+        font-size: 11px;
+        padding: 6px 9px;
+        min-height: 34px;
+      }
+      .run-btn {
+        font-size: 13px;
+        padding: 7px 14px;
+        min-height: 38px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay (over live animated polymer loom) -->
+  <div id="title-overlay">
+    <div class="title-frame">
+      <div class="title-kicker">Nanoscale Materials Lab</div>
+      <h1 class="title-logo">POLYMER LOOM</h1>
+      <p class="title-sub">
+        Weave custom polymers from monomer beads and cross-link catalysts, then put your materials through extreme tensile pull, tear resistance, and impact tests.
+      </p>
+      <button id="btn-start-game" class="btn-primary interactive" type="button">Start Weaving</button>
+    </div>
+  </div>
+
+  <!-- Active Gameplay HUD -->
+  <div id="hud-root" class="hidden">
+    <div>
+      <!-- Top Telemetry & Contract Header -->
+      <div id="top-bar">
+        <div class="hud-plate contract-strip interactive">
+          <div class="contract-title-wrap">
+            <span id="hud-contract-mode" class="contract-tag">CONTRACT 1 • PULL TEST</span>
+            <span id="hud-contract-name" class="contract-name">Flexible Cling Film</span>
+          </div>
+          <div id="hud-objectives" class="objectives-row"></div>
+        </div>
+
+        <div class="top-right-controls interactive">
+          <div class="hud-plate star-badge" title="Material Mastery Stars">
+            <span>★</span>
+            <span id="hud-stars-count">0 / 18</span>
+          </div>
+          <button id="btn-contracts" class="btn-secondary" type="button">Contracts</button>
+          <button id="btn-mute" class="btn-secondary" type="button" aria-label="Toggle Audio">SFX On</button>
+        </div>
+      </div>
+
+      <!-- Live Stress Gauges -->
+      <div id="gauge-bar">
+        <div class="gauge-card">
+          <div class="gauge-head">
+            <span class="gauge-label">Tensile</span>
+            <span id="gauge-stress-val" class="gauge-val">0 N</span>
+          </div>
+          <div class="gauge-track"><div id="gauge-stress-fill" class="gauge-fill"></div></div>
+        </div>
+        <div class="gauge-card">
+          <div class="gauge-head">
+            <span class="gauge-label">Stretch</span>
+            <span id="gauge-stretch-val" class="gauge-val">0%</span>
+          </div>
+          <div class="gauge-track"><div id="gauge-stretch-fill" class="gauge-fill"></div></div>
+        </div>
+        <div class="gauge-card">
+          <div class="gauge-head">
+            <span class="gauge-label">Integrity</span>
+            <span id="gauge-integrity-val" class="gauge-val">100%</span>
+          </div>
+          <div class="gauge-track"><div id="gauge-integrity-fill" class="gauge-fill"></div></div>
+        </div>
+        <div id="gauge-impact-card" class="gauge-card hidden">
+          <div class="gauge-head">
+            <span class="gauge-label">Impacts</span>
+            <span id="gauge-impact-val" class="gauge-val">0 / 3</span>
+          </div>
+          <div class="gauge-track"><div id="gauge-impact-fill" class="gauge-fill"></div></div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:center;">
+        <div id="status-pill">Drag across grid nodes to weave monomer chains between the left &amp; right clamps.</div>
+      </div>
+    </div>
+
+    <!-- Bottom Loom / Stress-Test Dock -->
+    <div id="bottom-dock">
+      <!-- Weaving Dock -->
+      <div id="weave-dock" class="hud-plate dock-panel interactive">
+        <div class="dock-group" id="tool-buttons">
+          <button data-tool="weave" class="btn-secondary active" type="button">Weave</button>
+          <button data-tool="crosslink" class="btn-secondary" type="button">Cross-Link</button>
+          <button data-tool="erase" class="btn-secondary" type="button">Erase</button>
+        </div>
+
+        <div class="dock-group" id="monomer-palette"></div>
+
+        <div class="dock-group hidden" id="catalyst-palette"></div>
+
+        <div class="dock-group" id="preset-buttons">
+          <button data-preset="film" class="btn-secondary" type="button" title="Starter linear film weave">Film</button>
+          <button data-preset="rubber" class="btn-secondary" type="button" title="Starter elastic mesh">Rubber</button>
+          <button data-preset="armor" class="btn-secondary" type="button" title="Starter crystalline weave">Armor</button>
+          <button id="btn-clear" class="btn-secondary btn-danger" type="button">Clear</button>
+        </div>
+
+        <div class="dock-group hidden" id="sandbox-mode-group">
+          <button data-sandbox="pull" class="btn-secondary active" type="button">Pull</button>
+          <button data-sandbox="tear" class="btn-secondary" type="button">Tear</button>
+          <button data-sandbox="impact" class="btn-secondary" type="button">Impact</button>
+        </div>
+
+        <button id="btn-run-test" class="btn-primary run-btn" type="button">Run Test ▶</button>
+      </div>
+
+      <!-- Stress-Test Active Dock -->
+      <div id="test-dock" class="hud-plate dock-panel interactive hidden">
+        <button id="btn-pull-boost" class="btn-primary overdrive-btn" type="button">Hold: Pull Overdrive</button>
+        <button id="btn-stop-test" class="btn-secondary btn-danger" type="button">Stop &amp; Re-Weave</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result & Mastery Modal -->
+  <div id="result-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="res-title" class="modal-title">Contract Passed!</h2>
+        <span id="res-badge" class="contract-tag">MATERIAL VERIFIED</span>
+      </div>
+      <div id="res-stars" class="stars-display">★★★</div>
+      <div id="res-unlock-banner" class="unlock-banner hidden"></div>
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-box-label">Peak Tensile</div>
+          <div id="res-stress" class="metric-box-val">0 N</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-box-label">Max Stretch</div>
+          <div id="res-stretch" class="metric-box-val">0%</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-box-label">Integrity</div>
+          <div id="res-integrity" class="metric-box-val">100%</div>
+        </div>
+      </div>
+      <div id="res-insight" class="insight-box"></div>
+      <div class="modal-actions">
+        <button id="btn-res-reweave" class="btn-secondary" type="button">Re-Weave</button>
+        <button id="btn-res-next" class="btn-primary" type="button">Next Contract ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contract Selector Modal -->
+  <div id="contracts-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">Materials Contracts</h2>
+        <button id="btn-close-contracts" class="btn-secondary" type="button">Close</button>
+      </div>
+      <div id="contracts-list" class="contract-list"></div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+{
+  "engineer_climb": {
+    "files": [
+      {
+        "type": "image",
+        "key": "engineer_climb__f000",
+        "url": "assets/engineer_climb/frame_000.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_climb__f001",
+        "url": "assets/engineer_climb/frame_001.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_climb__f002",
+        "url": "assets/engineer_climb/frame_002.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_climb__f003",
+        "url": "assets/engineer_climb/frame_003.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_climb__f004",
+        "url": "assets/engineer_climb/frame_004.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_climb__f005",
+        "url": "assets/engineer_climb/frame_005.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_climb__f006",
+        "url": "assets/engineer_climb/frame_006.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_climb__f007",
+        "url": "assets/engineer_climb/frame_007.png"
+      },
+      {
+        "type": "animation",
+        "key": "engineer_climb__anims",
+        "url": "assets/engineer_climb/animation.json"
+      }
+    ]
+  }
+}
