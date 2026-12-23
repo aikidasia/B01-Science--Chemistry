@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>VSEPR Shape Shifter — 3D Molecular Geometry Lab</title>
+  
+  <script type="importmap">
+  {"imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+    "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+  }}
+  </script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-alabaster: #edf2f8;
+      --plate-bg: rgba(250, 252, 255, 0.84);
+      --plate-border: rgba(148, 172, 200, 0.42);
+      --plate-shadow: 0 8px 28px rgba(34, 56, 86, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      --ink-primary: #1a2738;
+      --ink-secondary: #4a607a;
+      --accent-bond: #e45d4a;
+      --accent-bond-dark: #c44432;
+      --accent-lone: #7c5ce6;
+      --accent-lone-dark: #5e3fd1;
+      --accent-teal: #119da4;
+      --accent-mint: #12b886;
+      --accent-amber: #f08c00;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-alabaster);
+      font-family: 'ChakraPetch', sans-serif;
+      color: var(--ink-primary);
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+      cursor: grab;
+    }
+    #game-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Screen-space 3D angle arc badges */
+    #angle-labels {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+    .angle-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.92);
+      border: 1.5px solid rgba(17, 157, 164, 0.55);
+      box-shadow: 0 3px 10px rgba(20, 40, 68, 0.14);
+      font-size: 13px;
+      font-weight: 700;
+      color: #0e6f75;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      transition: opacity 0.12s ease;
+    }
+
+    /* HUD Container */
+    #hud {
+      position: fixed;
+      inset: 0;
+      padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    #hud.hidden {
+      display: none;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .glass-plate {
+      background: var(--plate-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid var(--plate-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--plate-shadow);
+      pointer-events: auto;
+    }
+
+    /* Target Card (Top-Left) */
+    .target-card {
+      padding: 10px 16px;
+      min-width: 240px;
+      max-width: 350px;
+    }
+    .target-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .stage-pill {
+      background: var(--ink-primary);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .formula-pill {
+      background: rgba(17, 157, 164, 0.14);
+      color: #0b6e74;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+    }
+    .flawless-tag {
+      background: rgba(18, 184, 134, 0.15);
+      color: #0b7a58;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      margin-left: auto;
+    }
+    .flawless-tag.lost {
+      background: rgba(120, 135, 155, 0.14);
+      color: #6b7e94;
+      text-decoration: line-through;
+    }
+    .target-title {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--ink-primary);
+    }
+    .target-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 5px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-secondary);
+      flex-wrap: wrap;
+    }
+    .meta-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dot-bond {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent-bond);
+      display: inline-block;
+    }
+    .dot-lone {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent-lone);
+      display: inline-block;
+    }
+    .meta-angle {
+      color: var(--accent-teal);
+    }
+
+    /* Score & Utility Card (Top-Right) */
+    .stats-card {
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .stat-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+    .stat-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-secondary);
+    }
+    .stat-value {
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ink-primary);
+    }
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1.5px solid var(--plate-border);
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--ink-primary);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .icon-btn:hover {
+      background: #ffffff;
+      transform: translateY(-1px);
+    }
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Center Toast Banner */
+    #toast-banner {
+      position: fixed;
+      top: 96px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 10px 20px;
+      border-radius: var(--radius-pill);
+      background: rgba(26, 39, 56, 0.92);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      box-shadow: 0 10px 28px rgba(18, 32, 52, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 20;
+      text-align: center;
+      max-width: min(92vw, 520px);
+    }
+    #toast-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    #toast-banner.success {
+      background: linear-gradient(135deg, #0d946e, #119da4);
+    }
+    #toast-banner.flawless {
+      background: linear-gradient(135deg, #0ea57a, #22b8cf);
+    }
+    #toast-banner.error {
+      background: linear-gradient(135deg, #c93b2b, #e05a3a);
+    }
+
+    /* Bottom Dock */
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .readout-bar {
+      padding: 7px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+      border-radius: var(--radius-pill);
+    }
+    .current-shape {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+    .current-angle {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent-teal);
+    }
+    .align-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .align-track {
+      width: 96px;
+      height: 8px;
+      background: rgba(26, 39, 56, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .align-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-amber);
+      border-radius: 999px;
+      transition: width 0.08s linear, background 0.15s ease;
+    }
+    .align-fill.matched {
+      background: var(--accent-mint);
+    }
+    .align-text {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-secondary);
+      min-width: 68px;
+    }
+    .align-text.matched {
+      color: #0b8a64;
+    }
+
+    .controls-dock {
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      border-radius: 20px;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(226, 234, 244, 0.55);
+      padding: 4px 6px;
+      border-radius: 14px;
+    }
+    .ctrl-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-secondary);
+      padding: 0 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .ctrl-count {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      min-width: 16px;
+      text-align: center;
+    }
+
+    .clay-btn {
+      min-height: 42px;
+      min-width: 44px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: none;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+    .clay-btn:hover {
+      filter: brightness(1.05);
+      transform: translateY(-1px);
+    }
+    .clay-btn:active {
+      transform: translateY(1px) scale(0.97);
+    }
+    .clay-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-bond {
+      background: linear-gradient(180deg, #f0725f, #e0523e);
+      color: #fff;
+    }
+    .btn-lone {
+      background: linear-gradient(180deg, #9174f2, #7352e3);
+      color: #fff;
+    }
+    .btn-minus {
+      background: linear-gradient(180deg, #ffffff, #e6edf5);
+      color: var(--ink-primary);
+      border: 1px solid rgba(140, 160, 185, 0.4);
+      padding: 8px 11px;
+    }
+    .btn-launch {
+      background: linear-gradient(180deg, #1cc797, #0fa37a);
+      color: #fff;
+      padding: 8px 20px;
+      letter-spacing: 0.04em;
+    }
+    .btn-launch.ready-glow {
+      box-shadow: 0 0 18px rgba(18, 184, 134, 0.55), 0 3px 0 rgba(10, 110, 80, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .kbd-hint {
+      font-size: 11px;
+      opacity: 0.8;
+      background: rgba(0, 0, 0, 0.16);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    .control-tip {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-secondary);
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.9);
+      letter-spacing: 0.02em;
+    }
+
+    /* Fullscreen Overlays (Title & Victory) */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(238, 244, 252, 0.32), rgba(210, 224, 240, 0.68));
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .overlay-card {
+      background: rgba(252, 254, 255, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 2px solid rgba(255, 255, 255, 0.95);
+      border-radius: 26px;
+      box-shadow: 0 22px 54px rgba(24, 46, 76, 0.18), inset 0 1px 0 #ffffff;
+      padding: 28px 34px;
+      max-width: 500px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .badge-eyebrow {
+      display: inline-block;
+      background: rgba(17, 157, 164, 0.13);
+      color: #0b6e74;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 10px;
+    }
+
+    .overlay-title {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 700;
+      line-height: 1.05;
+      color: var(--ink-primary);
+      letter-spacing: -0.01em;
+    }
+    .overlay-subtitle {
+      margin: 10px 0 18px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--ink-secondary);
+    }
+
+    .legend-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      background: rgba(230, 238, 248, 0.72);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .primary-cta {
+      width: 100%;
+      max-width: 260px;
+      min-height: 52px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(180deg, #1dc99b, #0e9c76);
+      color: #fff;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(14, 156, 118, 0.35), 0 4px 0 #0a7356, inset 0 1px 0 rgba(255, 255, 255, 0.5);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .primary-cta:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+    .primary-cta:active {
+      transform: translateY(2px);
+    }
+    .primary-cta:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .victory-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 18px 0 22px;
+    }
+    .victory-stat-box {
+      background: rgba(230, 238, 248, 0.7);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .victory-stat-num {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+    .victory-stat-lbl {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+      letter-spacing: 0.06em;
+    }
+
+    /* Mobile & Compact Landscape Adjustments */
+    @media (pointer: coarse) {
+      .kbd-hint { display: none; }
+    }
+
+    @media (max-width: 860px), (max-height: 460px) {
+      #hud {
+        padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(54px, env(safe-area-inset-left));
+      }
+      .target-card {
+        padding: 7px 11px;
+        min-width: 190px;
+      }
+      .target-title {
+        font-size: 16px;
+      }
+      .target-meta {
+        font-size: 12px;
+        margin-top: 3px;
+      }
+      .stats-card {
+        padding: 6px 10px;
+        gap: 10px;
+      }
+      .stat-value {
+        font-size: 17px;
+      }
+      .readout-bar {
+        padding: 5px 12px;
+        gap: 10px;
+      }
+      .controls-dock {
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .clay-btn {
+        min-height: 44px;
+        padding: 6px 11px;
+        font-size: 13px;
+      }
+      .control-tip {
+        display: none;
+      }
+      .overlay-card {
+        padding: 18px 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="angle-labels"></div>
+  <div id="toast-banner"></div>
+
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="glass-plate target-card">
+        <div class="target-header">
+          <span class="stage-pill" id="hud-stage">STAGE 1 / 8</span>
+          <span class="formula-pill" id="hud-formula">CO₂</span>
+          <span class="flawless-tag" id="hud-flawless">★ FLAWLESS</span>
+        </div>
+        <div class="target-title" id="hud-target-name">Linear</div>
+        <div class="target-meta">
+          <span class="meta-chip"><span class="dot-bond"></span><span id="hud-target-bonds">2 Bonds</span></span>
+          <span class="meta-chip"><span class="dot-lone"></span><span id="hud-target-lones">0 Lone Pairs</span></span>
+          <span class="meta-angle" id="hud-target-angle">180°</span>
+        </div>
+      </div>
+
+      <div class="glass-plate stats-card">
+        <div class="stat-col">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="hud-score">0</span>
+        </div>
+        <button class="icon-btn" id="btn-reset-rot" title="Reset Rotation">↺</button>
+        <button class="icon-btn" id="btn-mute" title="Toggle Sound">🔊</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="glass-plate readout-bar">
+        <span class="current-shape" id="hud-current-shape">Linear</span>
+        <span class="current-angle" id="hud-current-angle">180.0°</span>
+        <div class="align-wrap">
+          <div class="align-track"><div class="align-fill" id="hud-align-fill"></div></div>
+          <span class="align-text" id="hud-align-text">ALIGN 0%</span>
+        </div>
+      </div>
+
+      <div class="glass-plate controls-dock">
+        <div class="ctrl-group">
+          <button class="clay-btn btn-minus" id="btn-bond-minus">− <span class="kbd-hint">2</span></button>
+          <span class="ctrl-label"><span class="dot-bond"></span>Bonds <span class="ctrl-count" id="hud-bond-count">2</span></span>
+          <button class="clay-btn btn-bond" id="btn-bond-plus">+ <span class="kbd-hint">1</span></button>
+        </div>
+
+        <div class="ctrl-group">
+          <button class="clay-btn btn-minus" id="btn-lone-minus">− <span class="kbd-hint">4</span></button>
+          <span class="ctrl-label"><span class="dot-lone"></span>Lone Pairs <span class="ctrl-count" id="hud-lone-count">0</span></span>
+          <button class="clay-btn btn-lone" id="btn-lone-plus">+ <span class="kbd-hint">3</span></button>
+        </div>
+
+        <button class="clay-btn btn-launch" id="btn-launch">FIT GATE <span class="kbd-hint">SPACE</span></button>
+      </div>
+
+      <div class="control-tip" id="control-tip">Drag or WASD / Arrows to rotate 3D molecule · Add Bonds &amp; Lone Pairs to shift VSEPR angles</div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-screen">
+    <div class="overlay-card">
+      <div class="badge-eyebrow">HS Chemistry · VSEPR 3D Lab</div>
+      <h1 class="overlay-title">VSEPR SHAPE SHIFTER</h1>
+      <p class="overlay-subtitle">
+        Command your geometric drone to attach bonding atoms and lone pairs. Real-time electrostatic repulsion bends bond angles to fit each 3D lock gate.
+      </p>
+      <div class="legend-row">
+        <span class="legend-pill"><span class="dot-bond"></span>Bonding Atoms (Fit Cutout)</span>
+        <span class="legend-pill"><span class="dot-lone"></span>Lone Pairs (Push Bonds)</span>
+      </div>
+      <button class="primary-cta" id="btn-start" data-gate="loading" disabled>WARMING LAB...</button>
+    </div>
+  </div>
+
+  <!-- Victory Overlay -->
+  <div id="victory-overlay" class="overlay-screen hidden">
+    <div class="overlay-card">
+      <div class="badge-eyebrow">All 8 Lock Gates Cleared</div>
+      <h1 class="overlay-title">LAB MASTERED!</h1>
+      <p class="overlay-subtitle">
+        You mastered Linear, Trigonal Planar, Tetrahedral, Trigonal Pyramidal, and Bent VSEPR geometries in 3D space.
+      </p>
+      <div class="victory-stats">
+        <div class="victory-stat-box">
+          <div class="victory-stat-num" id="vic-score">0</div>
+          <div class="victory-stat-lbl">Total Score</div>
+        </div>
+        <div class="victory-stat-box">
+          <div class="victory-stat-num" id="vic-flawless">0 / 8</div>
+          <div class="victory-stat-lbl">Flawless Fits</div>
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-replay">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>

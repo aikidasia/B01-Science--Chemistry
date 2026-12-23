@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Ion Matchmaker</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0c091c;
+      font-family: 'VarelaRound', sans-serif;
+      color: #f4f1ff;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Mineral Gallery Modal */
+    #gallery-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      background: rgba(8, 6, 22, 0.78);
+      backdrop-filter: blur(6px);
+    }
+
+    #gallery-overlay.open {
+      display: flex;
+    }
+
+    .gallery-panel {
+      width: min(860px, 96vw);
+      max-height: min(620px, 90dvh);
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(160deg, #1b1338 0%, #100b26 100%);
+      border: 2px solid #9d6bff;
+      box-shadow: 0 0 0 1px rgba(255, 214, 102, 0.35), 0 22px 60px rgba(0, 0, 0, 0.72), inset 0 0 24px rgba(138, 92, 246, 0.22);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .gallery-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: linear-gradient(90deg, rgba(84, 48, 168, 0.45), rgba(29, 20, 66, 0.65));
+      border-bottom: 1px solid rgba(173, 134, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    .gallery-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .gallery-title {
+      margin: 0;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: clamp(20px, 3vw, 26px);
+      letter-spacing: 0.04em;
+      color: #ffe28a;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+    }
+
+    .gallery-subtitle {
+      font-size: 14px;
+      color: #c8beee;
+    }
+
+    .gallery-header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .gallery-gems-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(17, 12, 40, 0.85);
+      border: 1.5px solid #ffd466;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      color: #ffe599;
+    }
+
+    .gallery-close-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1.5px solid #b894ff;
+      background: linear-gradient(180deg, #3b2770 0%, #24174a 100%);
+      color: #ffffff;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .gallery-close-btn:hover {
+      filter: brightness(1.15);
+    }
+    .gallery-close-btn:active {
+      transform: scale(0.95);
+    }
+
+    .gallery-grid {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 12px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .exhibit-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 10px 10px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(41, 29, 82, 0.88) 0%, rgba(21, 15, 48, 0.94) 100%);
+      border: 1.5px solid rgba(154, 118, 245, 0.42);
+      text-align: center;
+      transition: border-color 0.18s ease, transform 0.15s ease;
+    }
+
+    .exhibit-card.unlocked {
+      border-color: #ffd466;
+      box-shadow: 0 0 18px rgba(255, 212, 102, 0.18);
+    }
+
+    .exhibit-sprite-box {
+      width: 92px;
+      height: 92px;
+      border-radius: 12px;
+      background: radial-gradient(circle at 50% 60%, rgba(130, 88, 255, 0.28), rgba(11, 8, 26, 0.8));
+      border: 1px solid rgba(186, 154, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .exhibit-sprite {
+      width: 84px;
+      height: 84px;
+      background-repeat: no-repeat;
+      image-rendering: auto;
+      transition: filter 0.2s ease, opacity 0.2s ease;
+    }
+
+    .exhibit-card.locked .exhibit-sprite {
+      filter: brightness(0.18) saturate(0.25) drop-shadow(0 0 4px rgba(145, 110, 255, 0.55));
+      opacity: 0.78;
+    }
+
+    .exhibit-name {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      color: #fff6d6;
+      line-height: 1.15;
+    }
+
+    .exhibit-formula {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      color: #7ee8ff;
+      letter-spacing: 0.03em;
+    }
+
+    .exhibit-chem {
+      font-size: 12px;
+      color: #beb5e6;
+      line-height: 1.25;
+      min-height: 28px;
+    }
+
+    .exhibit-action-btn {
+      margin-top: 2px;
+      width: 100%;
+      min-height: 38px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1.5px solid #ffd466;
+      background: linear-gradient(180deg, #ffbd3b 0%, #d98216 100%);
+      color: #1c1004;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .exhibit-action-btn:disabled {
+      border-color: rgba(162, 138, 224, 0.35);
+      background: rgba(34, 26, 66, 0.8);
+      color: #8f84b8;
+      cursor: not-allowed;
+    }
+
+    .exhibit-unlocked-tag {
+      margin-top: 2px;
+      width: 100%;
+      padding: 7px 8px;
+      border-radius: 10px;
+      background: rgba(45, 198, 135, 0.2);
+      border: 1px solid rgba(74, 232, 168, 0.55);
+      color: #7dffc8;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+    }
+
+    .exhibit-discount-note {
+      font-size: 11px;
+      color: #7dffc8;
+      margin-top: -2px;
+    }
+
+    @media (max-height: 460px) {
+      .gallery-header {
+        padding: 8px 14px;
+      }
+      .gallery-grid {
+        padding: 10px;
+        grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+        gap: 8px;
+      }
+      .exhibit-sprite-box {
+        width: 68px;
+        height: 68px;
+      }
+      .exhibit-sprite {
+        width: 62px;
+        height: 62px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="gallery-overlay" role="dialog" aria-modal="true" aria-label="Mineral Gallery">
+    <div class="gallery-panel">
+      <div class="gallery-header">
+        <div class="gallery-title-wrap">
+          <h2 class="gallery-title">MINERAL GALLERY</h2>
+          <span class="gallery-subtitle" id="gallery-progress-text">0 / 8 Exhibits</span>
+        </div>
+        <div class="gallery-header-right">
+          <div class="gallery-gems-pill" id="gallery-gems-count">◆ 0</div>
+          <button type="button" class="gallery-close-btn" id="gallery-close-btn">CLOSE</button>
+        </div>
+      </div>
+      <div class="gallery-grid" id="gallery-grid"></div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

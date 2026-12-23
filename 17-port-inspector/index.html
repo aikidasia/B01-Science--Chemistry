@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Port Inspector — Chemical Nomenclature Dispatch</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --paper: #f4ead2;
+      --paper-dark: #e4d4b0;
+      --ink: #241911;
+      --ink-muted: #5a4636;
+      --mahogany: #3b2216;
+      --mahogany-deep: #24130b;
+      --brass: #c99b44;
+      --brass-bright: #e8be66;
+      --stamp-green: #1f6b3b;
+      --stamp-red: #9e2a22;
+      --stamp-amber: #b36b17;
+      --shadow: rgba(16, 9, 4, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1b110b;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Overlay Root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Vintage Dossier Modal Backdrop */
+    .dossier-backdrop {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 35% 30%, rgba(25, 14, 7, 0.45), rgba(14, 8, 4, 0.78));
+      pointer-events: auto;
+      padding: 16px;
+    }
+
+    .dossier-card {
+      position: relative;
+      width: min(580px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, var(--paper) 0%, var(--paper-dark) 100%);
+      border: 4px solid var(--mahogany);
+      outline: 2px solid var(--brass);
+      outline-offset: -8px;
+      border-radius: 6px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), inset 0 0 28px rgba(120, 82, 34, 0.18);
+      padding: 24px 28px;
+      color: var(--ink);
+    }
+
+    .dossier-card.wide {
+      width: min(740px, 95vw);
+    }
+
+    .dossier-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--stamp-amber);
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    .dossier-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(28px, 5vw, 44px);
+      line-height: 1.05;
+      text-align: center;
+      color: var(--mahogany-deep);
+      margin: 0 0 8px 0;
+      text-shadow: 0 1px 0 rgba(255, 245, 220, 0.8);
+    }
+
+    .dossier-subtitle {
+      font-size: clamp(14px, 2.2vw, 17px);
+      text-align: center;
+      color: var(--ink-muted);
+      margin: 0 0 16px 0;
+      line-height: 1.4;
+    }
+
+    .divider-brass {
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--brass), transparent);
+      margin: 12px 0 16px 0;
+    }
+
+    .rules-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .rule-pill {
+      background: rgba(59, 34, 22, 0.08);
+      border: 1.5px solid rgba(90, 70, 54, 0.35);
+      border-radius: 4px;
+      padding: 9px 10px;
+      text-align: center;
+    }
+
+    .rule-pill strong {
+      display: block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--mahogany);
+      margin-bottom: 3px;
+    }
+
+    .rule-pill span {
+      display: block;
+      font-size: 13px;
+      line-height: 1.25;
+      color: var(--ink-muted);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .vintage-btn {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 12px 24px;
+      min-height: 44px;
+      min-width: 140px;
+      border-radius: 4px;
+      cursor: pointer;
+      border: 2.5px solid var(--mahogany-deep);
+      box-shadow: 0 4px 0 var(--mahogany-deep), 0 6px 14px rgba(0, 0, 0, 0.25);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+    }
+
+    .vintage-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--mahogany-deep);
+    }
+
+    .vintage-btn.primary {
+      background: linear-gradient(180deg, #2b864b 0%, var(--stamp-green) 100%);
+      color: #fdf8eb;
+    }
+
+    .vintage-btn.primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .vintage-btn.brass {
+      background: linear-gradient(180deg, var(--brass-bright) 0%, var(--brass) 100%);
+      color: var(--mahogany-deep);
+    }
+
+    .vintage-btn.secondary {
+      background: linear-gradient(180deg, #efe2c4 0%, #dac79f 100%);
+      color: var(--mahogany-deep);
+    }
+
+    .vintage-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    .best-badge {
+      text-align: center;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--mahogany);
+      margin-top: 10px;
+    }
+
+    /* Quick-Selection Relabel Slip (anchored at bottom-center, below conveyor) */
+    #relabel-overlay {
+      position: absolute;
+      left: 50%;
+      bottom: clamp(10px, 2.2vh, 20px);
+      transform: translateX(-50%);
+      width: min(680px, 95vw);
+      background: linear-gradient(175deg, #fbf3df 0%, #eadbb9 100%);
+      border: 3px solid var(--mahogany);
+      outline: 1.5px solid var(--brass);
+      outline-offset: -6px;
+      border-radius: 6px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58);
+      padding: 12px 16px 14px 16px;
+      pointer-events: auto;
+    }
+
+    .relabel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .relabel-formula-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .relabel-tag-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--stamp-amber);
+    }
+
+    .relabel-formula {
+      font-family: 'SpaceMono', monospace;
+      font-size: clamp(18px, 3vw, 24px);
+      font-weight: 700;
+      color: var(--mahogany-deep);
+      background: rgba(201, 155, 68, 0.22);
+      border: 1.5px solid var(--brass);
+      padding: 2px 10px;
+      border-radius: 4px;
+    }
+
+    .relabel-hint {
+      font-size: 13px;
+      color: var(--stamp-green);
+      background: rgba(31, 107, 59, 0.1);
+      border-left: 3px solid var(--stamp-green);
+      padding: 4px 8px;
+      margin-bottom: 8px;
+      line-height: 1.3;
+    }
+
+    .relabel-close {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      background: #e2cfa8;
+      color: var(--mahogany-deep);
+      border: 2px solid var(--mahogany);
+      border-radius: 4px;
+      padding: 6px 12px;
+      min-height: 36px;
+      cursor: pointer;
+    }
+
+    .relabel-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .relabel-choice {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 12px;
+      text-align: left;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(14px, 2vw, 16px);
+      color: var(--ink);
+      background: #fff9eb;
+      border: 2px solid var(--mahogany);
+      border-radius: 4px;
+      cursor: pointer;
+      box-shadow: 0 2px 0 var(--mahogany);
+      transition: background 0.1s ease, transform 0.08s ease;
+    }
+
+    .relabel-choice:hover {
+      background: #f5e6c4;
+    }
+
+    .relabel-choice:active {
+      transform: translateY(2px);
+      box-shadow: none;
+    }
+
+    .relabel-choice.wrong-shake {
+      background: #f8d4cf;
+      border-color: var(--stamp-red);
+      color: var(--stamp-red);
+    }
+
+    .choice-key {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      background: var(--mahogany);
+      color: var(--paper);
+      width: 22px;
+      height: 22px;
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Chemical Handbook Modal */
+    .handbook-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .handbook-tab {
+      flex: 1;
+      min-width: 120px;
+      min-height: 42px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 8px 10px;
+      border: 2px solid var(--mahogany);
+      border-radius: 4px 4px 0 0;
+      background: #d8c39b;
+      color: var(--mahogany-deep);
+      cursor: pointer;
+    }
+
+    .handbook-tab.active {
+      background: var(--mahogany);
+      color: var(--brass-bright);
+    }
+
+    .handbook-body {
+      background: #fcf6e6;
+      border: 2px solid var(--mahogany);
+      border-radius: 4px;
+      padding: 14px 16px;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .handbook-body h3 {
+      margin: 0 0 6px 0;
+      font-size: 19px;
+      color: var(--mahogany-deep);
+    }
+
+    .handbook-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 14px;
+    }
+
+    .handbook-table th, .handbook-table td {
+      border: 1px solid rgba(90, 70, 54, 0.35);
+      padding: 6px 8px;
+      text-align: left;
+    }
+
+    .handbook-table th {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      background: rgba(59, 34, 22, 0.1);
+      color: var(--mahogany-deep);
+    }
+
+    .handbook-table .mono {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+    }
+
+    /* Shift Summary & Upgrades */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stat-box {
+      background: rgba(59, 34, 22, 0.08);
+      border: 1.5px solid rgba(90, 70, 54, 0.35);
+      border-radius: 4px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .stat-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--mahogany-deep);
+    }
+
+    .upgrade-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .upgrade-card {
+      background: #fcf6e6;
+      border: 2px solid var(--mahogany);
+      border-radius: 4px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .upgrade-card.owned {
+      background: #e5efe3;
+      border-color: var(--stamp-green);
+    }
+
+    .upgrade-name {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--mahogany-deep);
+    }
+
+    .upgrade-desc {
+      font-size: 13px;
+      color: var(--ink-muted);
+      line-height: 1.3;
+    }
+
+    .upgrade-btn {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 10px;
+      min-height: 36px;
+      border-radius: 4px;
+      border: 2px solid var(--mahogany-deep);
+      background: linear-gradient(180deg, var(--brass-bright), var(--brass));
+      color: var(--mahogany-deep);
+      cursor: pointer;
+    }
+
+    .upgrade-btn.owned-btn {
+      background: var(--stamp-green);
+      color: #fdf8eb;
+      border-color: #144a27;
+      cursor: default;
+    }
+
+    .upgrade-btn:disabled:not(.owned-btn) {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 640px) {
+      .dossier-card {
+        padding: 14px 16px;
+      }
+      .rules-strip {
+        grid-template-columns: 1fr;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .upgrade-list {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-height: 460px) {
+      .dossier-backdrop {
+        padding: 8px 12px;
+      }
+      .dossier-card {
+        padding: 12px 18px;
+        max-height: 94dvh;
+      }
+      .dossier-kicker {
+        font-size: 10px;
+        margin-bottom: 2px;
+      }
+      .dossier-title {
+        font-size: 24px;
+        margin-bottom: 4px;
+      }
+      .dossier-subtitle {
+        font-size: 13px;
+        margin-bottom: 8px;
+        line-height: 1.25;
+      }
+      .divider-brass {
+        margin: 6px 0 8px 0;
+      }
+      .rules-strip {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .rule-pill {
+        padding: 6px 8px;
+      }
+      .rule-pill strong {
+        font-size: 11px;
+        margin-bottom: 2px;
+      }
+      .rule-pill span {
+        font-size: 11px;
+        line-height: 1.2;
+      }
+      .btn-row {
+        margin-top: 8px;
+        gap: 10px;
+      }
+      .vintage-btn {
+        padding: 8px 18px;
+        font-size: 13px;
+        min-height: 40px;
+        min-width: 124px;
+      }
+      .best-badge {
+        font-size: 11px;
+        margin-top: 6px;
+      }
+      #relabel-overlay {
+        padding: 8px 10px 10px 10px;
+      }
+      .relabel-choice {
+        min-height: 40px;
+        padding: 6px 10px;
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="ui-root">
+    <!-- Title Overlay -->
+    <div id="title-overlay" class="dossier-backdrop">
+      <div class="dossier-card">
+        <div class="dossier-kicker">Harbor Customs Bureau • Dock 017</div>
+        <h1 class="dossier-title">PORT INSPECTOR</h1>
+        <p class="dossier-subtitle">Inspect chemical shipping crates before mislabeled cargo destabilizes or boards the wrong freighter.</p>
+        <div class="divider-brass"></div>
+        <div class="rules-strip">
+          <div class="rule-pill">
+            <strong>1. CHECK TAG</strong>
+            <span>Match formula to IUPAC name</span>
+          </div>
+          <div class="rule-pill">
+            <strong>2. STAMP OR FIX</strong>
+            <span>Stamp valid tags, relabel errors</span>
+          </div>
+          <div class="rule-pill">
+            <strong>3. SHOO GULLS</strong>
+            <span>Tap gulls &amp; rush VIP crates</span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-start-game" class="vintage-btn primary" type="button">Start Shift</button>
+          <button id="btn-title-handbook" class="vintage-btn secondary" type="button">Handbook</button>
+        </div>
+        <div id="title-best-score" class="best-badge">Best Record: 0 pts</div>
+      </div>
+    </div>
+
+    <!-- Relabel Quick-Selection Slip -->
+    <div id="relabel-overlay" class="hidden">
+      <div class="relabel-header">
+        <div class="relabel-formula-wrap">
+          <span class="relabel-tag-label">Relabel Manifest</span>
+          <span id="relabel-formula" class="relabel-formula">Fe₂O₃</span>
+        </div>
+        <button id="btn-relabel-close" class="relabel-close" type="button">Close</button>
+      </div>
+      <div id="relabel-hint" class="relabel-hint hidden"></div>
+      <div id="relabel-choices" class="relabel-grid"></div>
+    </div>
+
+    <!-- Chemical Handbook Modal -->
+    <div id="handbook-overlay" class="dossier-backdrop hidden">
+      <div class="dossier-card wide">
+        <div class="dossier-kicker">Inspector's Pocket Reference</div>
+        <h2 class="dossier-title" style="font-size: clamp(22px, 3.6vw, 30px);">Chemical Nomenclature Handbook</h2>
+        <div class="handbook-tabs">
+          <button class="handbook-tab active" data-tab="transition" type="button">Transition Metals</button>
+          <button class="handbook-tab" data-tab="polyatomic" type="button">-ide / -ate / -ite</button>
+          <button class="handbook-tab" data-tab="covalent" type="button">Greek Prefixes</button>
+        </div>
+        <div id="handbook-content" class="handbook-body"></div>
+        <div class="btn-row">
+          <button id="btn-handbook-close" class="vintage-btn brass" type="button">Back to Desk</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Between-Shift Summary & Upgrades -->
+    <div id="shift-overlay" class="dossier-backdrop hidden">
+      <div class="dossier-card wide">
+        <div id="shift-kicker" class="dossier-kicker">Shift 1 Complete</div>
+        <h2 class="dossier-title" style="font-size: clamp(24px, 4vw, 34px);">Harbor Ledger &amp; Desk Upgrades</h2>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Score</div>
+            <div id="shift-score" class="stat-val">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Accuracy</div>
+            <div id="shift-accuracy" class="stat-val">100%</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Cleared</div>
+            <div id="shift-cleared" class="stat-val">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Dock Credits</div>
+            <div id="shift-credits" class="stat-val">0</div>
+          </div>
+        </div>
+        <div class="divider-brass"></div>
+        <div id="upgrade-list" class="upgrade-list"></div>
+        <div class="btn-row">
+          <button id="btn-next-shift" class="vintage-btn primary" type="button">Begin Next Shift</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-overlay" class="dossier-backdrop hidden">
+      <div class="dossier-card">
+        <div class="dossier-kicker">Dock Inspection Halted</div>
+        <h2 class="dossier-title">SHIFT TERMINATED</h2>
+        <p id="gameover-reason" class="dossier-subtitle">Too many mislabeled or destabilized crates reached the pier.</p>
+        <div class="divider-brass"></div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Final Score</div>
+            <div id="go-score" class="stat-val">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Best</div>
+            <div id="go-best" class="stat-val">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Shifts</div>
+            <div id="go-shifts" class="stat-val">1</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Accuracy</div>
+            <div id="go-accuracy" class="stat-val">0%</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-restart-game" class="vintage-btn primary" type="button">New Shift</button>
+          <button id="btn-go-handbook" class="vintage-btn secondary" type="button">Review Rules</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
