@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>pH Rainbow Rescue</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'SpectralBold';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f8f1e0;
+      --parchment-deep: #eadbc0;
+      --wood-dark: #4e331f;
+      --wood-mid: #734c2e;
+      --wood-light: #9e6b43;
+      --ink: #2b231b;
+      --ink-soft: #594a3c;
+      --moss: #487d4c;
+      --moss-bright: #68a862;
+      --teal: #2a8a8e;
+      --gold: #d99b26;
+      --shadow-soft: 0 6px 20px rgba(32, 22, 12, 0.28);
+      --border-wood: 2px solid #5a3a22;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #234139;
+      font-family: 'VarelaRound', Georgia, serif;
+      color: var(--ink);
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Full-viewport diegetic UI overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .ui-interactive {
+      pointer-events: auto;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: url('assets/backgrounds/title_scene.png') center/cover no-repeat;
+      transition: opacity 0.45s ease;
+      pointer-events: auto;
+      padding: 16px;
+    }
+    #title-overlay.hidden {
+      display: none;
+    }
+    .title-card {
+      background: linear-gradient(180deg, rgba(250, 244, 228, 0.94) 0%, rgba(238, 224, 194, 0.94) 100%);
+      border: 3px solid var(--wood-dark);
+      border-radius: 22px;
+      box-shadow: 0 14px 40px rgba(24, 18, 10, 0.42), inset 0 0 0 3px rgba(255, 250, 238, 0.7);
+      padding: 26px 34px 24px;
+      max-width: 560px;
+      width: 100%;
+      text-align: center;
+      position: relative;
+    }
+    .title-ribbon {
+      display: inline-block;
+      background: var(--moss);
+      color: #fffaf0;
+      font-size: 12px;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      padding: 4px 14px;
+      border-radius: 999px;
+      border: 1.5px solid #2e5432;
+      margin-bottom: 10px;
+    }
+    .title-heading {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.08;
+      margin: 0 0 8px;
+      color: #2c4a35;
+      text-shadow: 0 2px 0 rgba(255, 250, 235, 0.9);
+    }
+    .title-rainbow-bar {
+      height: 10px;
+      border-radius: 999px;
+      margin: 10px auto 14px;
+      max-width: 340px;
+      background: linear-gradient(90deg, #c81d38 0%, #e04882 22%, #8b5cf6 40%, #2cb67d 52%, #28b8c8 68%, #a6d636 84%, #8d4bc9 100%);
+      border: 1.5px solid rgba(60, 40, 24, 0.45);
+    }
+    .title-desc {
+      font-size: clamp(14px, 2vw, 16px);
+      line-height: 1.45;
+      color: var(--ink-soft);
+      margin: 0 0 18px;
+    }
+    .title-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .btn-primary {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 20px;
+      padding: 12px 30px;
+      min-height: 48px;
+      border-radius: 14px;
+      border: 2.5px solid #284b2c;
+      background: linear-gradient(180deg, #6ab363 0%, #468349 100%);
+      color: #fffdf6;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #284b2c, 0 8px 16px rgba(25, 48, 28, 0.28);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-primary:active { transform: translateY(2px); box-shadow: 0 2px 0 #284b2c; }
+
+    .btn-secondary {
+      font-family: 'VarelaRound', Georgia, serif;
+      font-size: 15px;
+      padding: 10px 18px;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 2px solid var(--wood-dark);
+      background: linear-gradient(180deg, #f5e9cf 0%, #e3cea8 100%);
+      color: var(--wood-dark);
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--wood-dark);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .btn-secondary:hover { filter: brightness(1.04); }
+    .btn-secondary:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--wood-dark); }
+
+    .title-hint {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #6c5a47;
+    }
+
+    /* HUD Top Row */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+    #hud-top.hidden, #hud-bottom.hidden, #field-guide.hidden {
+      display: none !important;
+    }
+
+    .hud-plate {
+      background: linear-gradient(180deg, rgba(248, 241, 224, 0.94) 0%, rgba(235, 221, 193, 0.94) 100%);
+      border: 2px solid var(--wood-dark);
+      border-radius: 14px;
+      box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      padding: 8px 13px;
+    }
+
+    .region-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .region-title {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 19px;
+      color: #2b4a34;
+      line-height: 1.1;
+    }
+    .region-progress {
+      font-size: 14px;
+      color: var(--ink-soft);
+      background: rgba(72, 125, 76, 0.14);
+      border: 1px solid rgba(72, 125, 76, 0.35);
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .gear-pills {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+    .gear-pill {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 8px;
+      background: #efe2c4;
+      border: 1px solid #b5976c;
+      color: #5a4228;
+    }
+    .gear-pill.unlocked {
+      background: #dff3e1;
+      border-color: #4f8c55;
+      color: #23542a;
+    }
+
+    /* Compact Rainbow Reference Bar */
+    .ph-scale-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 270px;
+      max-width: 350px;
+    }
+    .ph-scale-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      white-space: nowrap;
+    }
+    .ph-scale-bar {
+      position: relative;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #c81d38 0%, #e04882 20%, #8b5cf6 38%, #2cb67d 50%, #28b8c8 66%, #a6d636 82%, #8d4bc9 100%);
+      border: 1.5px solid rgba(55, 38, 22, 0.5);
+    }
+    .ph-scale-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #6b5744;
+    }
+
+    .top-right-controls {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 11px;
+      border-radius: 12px;
+      border: 2px solid var(--wood-dark);
+      background: linear-gradient(180deg, #f8f0dc 0%, #e4d1ae 100%);
+      color: var(--wood-dark);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--wood-dark);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--wood-dark); }
+
+    /* Event Banner (Spring Thaw / Otter Bump / Tutorial Tip) */
+    #event-banner {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: linear-gradient(180deg, rgba(42, 76, 63, 0.95) 0%, rgba(28, 54, 46, 0.95) 100%);
+      color: #fffaf0;
+      border: 2px solid #c7e0c2;
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-size: 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      pointer-events: none;
+      max-width: 90vw;
+      text-align: center;
+    }
+    #event-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Field Guide Floating Card (Right Side) */
+    #field-guide {
+      position: fixed;
+      top: 78px;
+      right: max(14px, env(safe-area-inset-right));
+      width: 248px;
+      z-index: 22;
+      pointer-events: auto;
+    }
+    .guide-spot-name {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 17px;
+      color: #2b4a34;
+      margin-bottom: 2px;
+    }
+    .guide-organism {
+      font-size: 13px;
+      color: var(--ink-soft);
+      margin-bottom: 8px;
+    }
+    .guide-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+    .swatch-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(45, 34, 22, 0.35);
+      background: #fffaf0;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .swatch-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.35);
+      flex-shrink: 0;
+    }
+    .guide-tip {
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: #4f4134;
+      background: rgba(255, 252, 242, 0.75);
+      border-left: 3px solid var(--moss);
+      padding: 6px 8px;
+      border-radius: 6px;
+      margin-top: 6px;
+    }
+    .guide-status {
+      margin-top: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      padding: 4px 8px;
+      border-radius: 8px;
+    }
+    .guide-status.restored { background: #d4f1d8; color: #1f5c28; }
+    .guide-status.cooldown { background: #fbe1cf; color: #9c3d15; }
+    .guide-status.needs-dip { background: #f2e8cf; color: #665031; }
+    .guide-status.active { background: #e3f0f3; color: #1f5c66; }
+
+    /* Wooden Test-Kit Satchel (Bottom Center) */
+    #hud-bottom {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+    }
+    .satchel-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(180deg, #7c5130 0%, #5b3920 100%);
+      border: 2.5px solid #3c2413;
+      border-radius: 18px;
+      padding: 8px 12px;
+      box-shadow: 0 8px 24px rgba(24, 14, 6, 0.45), inset 0 1px 0 rgba(255, 224, 184, 0.35);
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    .satchel-btn {
+      min-height: 52px;
+      min-width: 82px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      border: 2px solid #3f2817;
+      background: linear-gradient(180deg, #faf2df 0%, #e8d8b7 100%);
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 3px 0 #3f2817;
+      transition: transform 0.08s ease, filter 0.12s ease;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .satchel-btn:hover:not(:disabled) { filter: brightness(1.05); }
+    .satchel-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #3f2817; }
+    .satchel-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .satchel-btn.dip-btn {
+      background: linear-gradient(180deg, #9d6be8 0%, #6f42b8 100%);
+      color: #fffaf5;
+      border-color: #3f226e;
+      box-shadow: 0 3px 0 #3f226e;
+      min-width: 96px;
+    }
+    .satchel-btn.acid-btn {
+      border-color: #8f2d43;
+      background: linear-gradient(180deg, #fff1f2 0%, #f7d7dc 100%);
+    }
+    .satchel-btn.base-btn {
+      border-color: #276e7a;
+      background: linear-gradient(180deg, #eefaf8 0%, #cdece8 100%);
+    }
+    .satchel-name {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 14px;
+      line-height: 1.1;
+    }
+    .satchel-sub {
+      font-size: 11px;
+      opacity: 0.85;
+    }
+    .satchel-key {
+      position: absolute;
+      top: 3px;
+      right: 5px;
+      font-size: 10px;
+      opacity: 0.65;
+    }
+
+    /* Modals (Region Complete / Region Select / Victory) */
+    #modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      background: rgba(24, 34, 28, 0.58);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+    #modal-backdrop.hidden { display: none; }
+    .modal-card {
+      background: linear-gradient(180deg, #faf3e2 0%, #eadac0 100%);
+      border: 3px solid var(--wood-dark);
+      border-radius: 20px;
+      padding: 24px 28px;
+      max-width: 500px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+    }
+    .modal-title {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 28px;
+      color: #2b4a34;
+      margin: 0 0 8px;
+    }
+    .modal-body {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--ink-soft);
+      margin: 0 0 18px;
+    }
+    .badge-chip {
+      display: inline-block;
+      background: linear-gradient(180deg, #f3c85c 0%, #d49622 100%);
+      color: #3d2706;
+      border: 2px solid #8a5c0c;
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 16px;
+      margin-bottom: 12px;
+    }
+    .region-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+    .region-choice {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 2px solid var(--wood-dark);
+      background: #fdf8ec;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .region-choice:hover { background: #f2f8ef; }
+    .region-choice.active { border-color: var(--moss); background: #e3f3e4; }
+    .region-choice-name {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 15px;
+      color: #284731;
+    }
+    .region-choice-meta { font-size: 12px; color: #665544; }
+
+    /* Compact phone / narrow editor-pane responsiveness */
+    @media (max-width: 900px) {
+      .ph-scale-card { display: none; }
+      #field-guide { width: 215px; top: 68px; }
+    }
+    @media (max-width: 680px), (max-height: 460px) {
+      #ui-layer { padding: 8px 10px; }
+      .region-title { font-size: 16px; }
+      .gear-pills { display: none; }
+      #field-guide {
+        width: 190px;
+        top: 62px;
+        padding: 7px 9px;
+      }
+      .guide-tip { display: none; }
+      .satchel-bar { padding: 6px 8px; gap: 6px; }
+      .satchel-btn { min-width: 68px; min-height: 46px; padding: 4px 7px; }
+      .satchel-name { font-size: 12.5px; }
+      .satchel-key { display: none; }
+      .title-card { padding: 18px 20px; }
+      .region-list { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <!-- Illustrated Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-ribbon">Ecological Field Chemistry</div>
+      <h1 class="title-heading">pH Rainbow Rescue</h1>
+      <div class="title-rainbow-bar"></div>
+      <p class="title-desc">
+        Dip red cabbage indicator strips to reveal each habitat's hidden pH bloom,
+        then balance polluted creeks, marshes, soils, and aquariums with natural
+        amendments so wildlife can thrive!
+      </p>
+      <div class="title-actions">
+        <button id="btn-play" class="btn-primary" type="button">Begin Fieldwork</button>
+        <button id="btn-regions-title" class="btn-secondary" type="button">Habitats</button>
+      </div>
+      <div id="title-controls-hint" class="title-hint">
+        WASD / Arrows or Click to move • Space to Dip • Keys 1–4 to Dose
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Gameplay Diegetic HUD -->
+  <div id="ui-layer">
+    <div id="hud-top" class="hidden">
+      <div class="hud-plate ui-interactive">
+        <div class="region-header">
+          <div id="hud-region-name" class="region-title">Backyard Creek</div>
+          <div id="hud-progress" class="region-progress">Restored 0 / 2</div>
+        </div>
+        <div class="gear-pills">
+          <span id="gear-droppers" class="gear-pill">Pocket Droppers: Locked</span>
+          <span id="gear-meter" class="gear-pill">Digital pH Meter: Locked</span>
+        </div>
+      </div>
+
+      <div class="hud-plate ph-scale-card">
+        <div class="ph-scale-title">
+          <span>Red Cabbage Scale</span>
+          <span>Acid ← Neutral → Base</span>
+        </div>
+        <div class="ph-scale-bar"></div>
+        <div class="ph-scale-ticks">
+          <span>1 Red</span>
+          <span>4 Pink</span>
+          <span>7 Green</span>
+          <span>9 Teal</span>
+          <span>14 Violet</span>
+        </div>
+      </div>
+
+      <div class="top-right-controls ui-interactive">
+        <button id="btn-map" class="icon-btn" type="button" title="Choose Habitat">Habitats</button>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio">Sound</button>
+      </div>
+    </div>
+
+    <div id="event-banner"></div>
+
+    <div id="field-guide" class="hud-plate hidden">
+      <div id="guide-spot-name" class="guide-spot-name">Creek Shallows</div>
+      <div id="guide-organism" class="guide-organism">Organism: Tadpoles</div>
+      <div class="guide-row">
+        <span>Target Band:</span>
+        <span id="guide-target" class="swatch-pill">
+          <span id="guide-target-dot" class="swatch-dot"></span>
+          <span id="guide-target-text">Neutral Green</span>
+        </span>
+      </div>
+      <div class="guide-row">
+        <span>Current Strip:</span>
+        <span id="guide-current" class="swatch-pill">
+          <span id="guide-current-dot" class="swatch-dot"></span>
+          <span id="guide-current-text">Untested</span>
+        </span>
+      </div>
+      <div id="guide-status" class="guide-status needs-dip">Approach &amp; Dip Strip</div>
+      <div id="guide-tip" class="guide-tip">
+        Walk near a glowing beaker and press Space or tap Dip Strip to test its pH.
+      </div>
+    </div>
+
+    <div id="hud-bottom" class="hidden">
+      <div class="satchel-bar ui-interactive" role="toolbar" aria-label="Wooden Test-Kit Satchel">
+        <button id="btn-dip" class="satchel-btn dip-btn" type="button">
+          <span class="satchel-key">Space</span>
+          <span class="satchel-name">Dip Strip</span>
+          <span class="satchel-sub">Red Cabbage</span>
+        </button>
+        <button id="btn-vinegar" class="satchel-btn acid-btn" type="button" data-amend="vinegar">
+          <span class="satchel-key">1</span>
+          <span class="satchel-name">Vinegar</span>
+          <span class="satchel-sub">Strong Acid (-1.5)</span>
+        </button>
+        <button id="btn-lemon" class="satchel-btn acid-btn" type="button" data-amend="lemon">
+          <span class="satchel-key">2</span>
+          <span class="satchel-name">Lemon Juice</span>
+          <span class="satchel-sub">Mild Acid (-0.75)</span>
+        </button>
+        <button id="btn-baking" class="satchel-btn base-btn" type="button" data-amend="baking_soda">
+          <span class="satchel-key">3</span>
+          <span class="satchel-name">Baking Soda</span>
+          <span class="satchel-sub">Mild Base (+0.75)</span>
+        </button>
+        <button id="btn-lime" class="satchel-btn base-btn" type="button" data-amend="lime">
+          <span class="satchel-key">4</span>
+          <span class="satchel-name">Garden Lime</span>
+          <span class="satchel-sub">Strong Base (+1.5)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Backdrop (Region Complete / Habitat Selector / Victory) -->
+  <div id="modal-backdrop" class="hidden">
+    <div id="modal-content" class="modal-card"></div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

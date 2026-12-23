@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Icy Road Salt Crew — Winter Dispatch</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #162230;
+      --slate: #1d2f42;
+      --slate-soft: rgba(23, 39, 56, 0.92);
+      --snow: #f5f9fc;
+      --frost: #bae6fd;
+      --ice: #38bdf8;
+      --amber: #f59e0b;
+      --amber-bright: #fbbf24;
+      --red: #ef4444;
+      --green: #22c55e;
+      --cream: #fef7e6;
+      --wood: #5c3d2e;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1a2d40;
+      font-family: 'VarelaRound', sans-serif;
+      color: var(--snow);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Winter-Ops UI Overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #ui-layer.hidden {
+      display: none;
+    }
+
+    /* Top Dispatch Telemetry Bar */
+    .top-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-plate {
+      pointer-events: auto;
+      background: var(--slate-soft);
+      border: 2.5px solid #476c8a;
+      border-radius: 12px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 0 rgba(12, 22, 34, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #9dc3df;
+      line-height: 1;
+    }
+
+    .hud-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--cream);
+      line-height: 1.1;
+    }
+
+    .hud-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .pass-bar-wrap {
+      width: 92px;
+      height: 10px;
+      background: #0f1b28;
+      border-radius: 6px;
+      border: 1.5px solid #3c5c78;
+      overflow: hidden;
+    }
+
+    .pass-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+      transition: width 0.2s ease, background 0.25s ease;
+    }
+
+    .shift-badge {
+      background: linear-gradient(180deg, #28445e, #1a2e42);
+      border-color: var(--amber);
+    }
+
+    .shift-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      color: var(--amber-bright);
+      letter-spacing: 0.03em;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-width: 42px;
+      min-height: 42px;
+      padding: 6px 10px;
+      border-radius: 11px;
+      border: 2.5px solid #476c8a;
+      background: var(--slate-soft);
+      color: var(--cream);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 3px 0 rgba(12, 22, 34, 0.72);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.08s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(12, 22, 34, 0.72);
+    }
+
+    .icon-btn:hover {
+      border-color: var(--amber-bright);
+    }
+
+    /* Radio Toast Alert */
+    #radio-toast {
+      align-self: center;
+      margin-top: 4px;
+      background: rgba(20, 34, 49, 0.94);
+      border: 2.5px solid var(--amber);
+      border-radius: 14px;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+      max-width: min(560px, 90vw);
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    #radio-toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #radio-toast.urgent {
+      border-color: var(--red);
+      background: rgba(68, 18, 26, 0.95);
+    }
+
+    .radio-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--amber);
+      color: var(--ink);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    #radio-toast.urgent .radio-tag {
+      background: var(--red);
+      color: #fff;
+    }
+
+    #radio-text {
+      font-size: 14px;
+      color: var(--cream);
+      line-height: 1.25;
+    }
+
+    /* Bottom Dispatch Dock + Chemistry Bar */
+    .bottom-dock {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .chem-bar {
+      pointer-events: auto;
+      background: rgba(18, 32, 46, 0.93);
+      border: 2px solid #487091;
+      border-radius: 10px;
+      padding: 4px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      max-width: min(980px, 96vw);
+    }
+
+    .chem-formula {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--frost);
+      white-space: nowrap;
+    }
+
+    .chem-tip {
+      color: #d9ecfa;
+      font-size: 13px;
+    }
+
+    .solute-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+
+    .solute-card {
+      cursor: pointer;
+      min-width: 142px;
+      min-height: 54px;
+      padding: 7px 12px;
+      border-radius: 13px;
+      border: 2.5px solid #4b6d8a;
+      background: linear-gradient(180deg, rgba(31, 51, 71, 0.96), rgba(20, 35, 51, 0.97));
+      box-shadow: 0 4px 0 rgba(10, 19, 29, 0.78);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 2px;
+      text-align: left;
+      color: var(--snow);
+      font-family: 'VarelaRound', sans-serif;
+      transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .solute-card:hover {
+      border-color: #93c5fd;
+      transform: translateY(-2px);
+    }
+
+    .solute-card.selected {
+      border-color: var(--amber-bright);
+      background: linear-gradient(180deg, rgba(50, 79, 108, 0.98), rgba(28, 49, 71, 0.98));
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35), 0 4px 0 rgba(10, 19, 29, 0.85);
+      transform: translateY(-2px);
+    }
+
+    .solute-card.unaffordable {
+      opacity: 0.52;
+      border-color: #6b444c;
+    }
+
+    .solute-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .solute-name {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .solute-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1.5px solid rgba(255, 255, 255, 0.7);
+      flex-shrink: 0;
+    }
+
+    .solute-cost {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      color: var(--amber-bright);
+      font-weight: 700;
+    }
+
+    .solute-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: #b7d7ef;
+    }
+
+    .solute-i {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(15, 28, 42, 0.8);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    /* Fullscreen Overlays (Title, Shift Summary, Victory/GameOver) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(16, 30, 46, 0.45), rgba(10, 20, 32, 0.78));
+      pointer-events: auto;
+    }
+
+    .overlay-backdrop.hidden {
+      display: none;
+    }
+
+    .dispatch-panel {
+      background: linear-gradient(180deg, #21374d 0%, #162637 100%);
+      border: 3.5px solid #638db0;
+      border-radius: 20px;
+      padding: 22px 26px;
+      max-width: 540px;
+      width: 100%;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      text-align: center;
+      color: var(--cream);
+    }
+
+    .panel-kicker {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink);
+      background: var(--amber-bright);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .panel-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(30px, 5vw, 44px);
+      line-height: 1.05;
+      margin: 0 0 8px 0;
+      color: #ffffff;
+      text-shadow: 0 3px 0 #102030;
+    }
+
+    .panel-subtitle {
+      font-size: 15px;
+      line-height: 1.4;
+      color: #cfe6f7;
+      margin: 0 0 14px 0;
+    }
+
+    .chem-primer {
+      background: rgba(12, 23, 35, 0.72);
+      border: 2px solid #3c607f;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      text-align: left;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #dff0fc;
+    }
+
+    .chem-primer .eq {
+      font-family: 'SpaceMono', monospace;
+      color: var(--amber-bright);
+      font-size: 14px;
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0 16px 0;
+    }
+
+    .stat-box {
+      background: rgba(12, 23, 35, 0.72);
+      border: 2px solid #3c607f;
+      border-radius: 11px;
+      padding: 8px 6px;
+    }
+
+    .stat-box .k {
+      font-size: 11px;
+      color: #9cc2df;
+      text-transform: uppercase;
+    }
+
+    .stat-box .v {
+      font-family: 'SpaceMono', monospace;
+      font-size: 19px;
+      color: var(--amber-bright);
+      margin-top: 2px;
+    }
+
+    .primary-btn {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 11px 28px;
+      border-radius: 14px;
+      border: 3px solid #fef08a;
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      color: #162230;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 21px;
+      letter-spacing: 0.03em;
+      box-shadow: 0 5px 0 #92400e, 0 8px 18px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.07);
+    }
+
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #92400e;
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .controls-hint {
+      margin-top: 10px;
+      font-size: 12.5px;
+      color: #9dc3df;
+    }
+
+    /* Compact Phone Landscape Adjustments (<= 880px width or <= 460px height) */
+    @media (max-width: 880px), (max-height: 460px) {
+      #ui-layer {
+        padding: 6px 8px;
+      }
+      .hud-plate {
+        padding: 4px 8px;
+        border-radius: 9px;
+      }
+      .hud-value {
+        font-size: 14px;
+      }
+      .shift-title {
+        font-size: 14px;
+      }
+      .chem-bar {
+        padding: 3px 10px;
+        font-size: 11.5px;
+        gap: 6px;
+      }
+      .chem-formula {
+        font-size: 11.5px;
+      }
+      .chem-tip {
+        display: none;
+      }
+      #radio-toast {
+        padding: 4px 10px;
+        margin-top: 2px;
+      }
+      #radio-text {
+        font-size: 12px;
+      }
+      .solute-card {
+        min-width: 116px;
+        min-height: 46px;
+        padding: 5px 8px;
+      }
+      .solute-name {
+        font-size: 14px;
+      }
+      .solute-cost {
+        font-size: 13px;
+      }
+      .dispatch-panel {
+        padding: 14px 18px;
+        max-height: 92dvh;
+        overflow-y: auto;
+      }
+      .panel-title {
+        font-size: 28px;
+      }
+      .chem-primer {
+        padding: 8px 10px;
+        font-size: 12.5px;
+        margin-bottom: 10px;
+      }
+      .primary-btn {
+        min-height: 44px;
+        padding: 8px 22px;
+        font-size: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <div>
+      <div class="top-bar">
+        <div class="hud-group" id="hud-left">
+          <div class="hud-plate shift-badge">
+            <div class="hud-col">
+              <span class="hud-label" id="hud-shift-num">SHIFT 1 / 3</span>
+              <span class="shift-title" id="hud-shift-name">Early Flurries</span>
+            </div>
+          </div>
+          <div class="hud-plate">
+            <div class="hud-col">
+              <span class="hud-label">BUDGET</span>
+              <span class="hud-value" id="hud-budget">$650</span>
+            </div>
+          </div>
+          <div class="hud-plate">
+            <div class="hud-col">
+              <span class="hud-label">PASSABILITY</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <div class="pass-bar-wrap"><div class="pass-bar-fill" id="hud-pass-fill"></div></div>
+                <span class="hud-value" id="hud-pass-pct">100%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-group" id="hud-right">
+          <div class="hud-plate">
+            <div class="hud-col">
+              <span class="hud-label">STORM TIMER</span>
+              <span class="hud-value" id="hud-timer">0:55</span>
+            </div>
+          </div>
+          <div class="hud-plate">
+            <div class="hud-col">
+              <span class="hud-label">TRUCKS</span>
+              <span class="hud-value" id="hud-trucks">2/2</span>
+            </div>
+          </div>
+          <button class="icon-btn" id="btn-mute" type="button" aria-label="Toggle Sound">SFX ON</button>
+        </div>
+      </div>
+
+      <div id="radio-toast" aria-live="polite">
+        <span class="radio-tag" id="radio-tag">RADIO</span>
+        <span id="radio-text">Snow-salt crew standing by at Valley Depot!</span>
+      </div>
+    </div>
+
+    <div class="bottom-dock" id="bottom-dock">
+      <div class="chem-bar" id="chem-bar">
+        <span class="chem-formula" id="chem-formula">ΔT_f = i · K_f · m = 2 × 1.86 × 2.5 = 9.3°C</span>
+        <span class="chem-tip" id="chem-tip">Select a solute, then click any freezing pass to dispatch a truck.</span>
+      </div>
+      <div class="solute-bar" id="solute-bar"></div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay-backdrop" id="title-overlay">
+    <div class="dispatch-panel">
+      <span class="panel-kicker">WINTER OPERATIONS DISPATCH</span>
+      <h1 class="panel-title">Icy Road Salt Crew</h1>
+      <p class="panel-subtitle">
+        Keep mountain highway passes ice-free through a 3-shift blizzard on a tight municipal budget!
+      </p>
+      <div class="chem-primer">
+        <span class="eq">ΔT_f = i · K_f · m &nbsp;(K_f = 1.86 °C/m)</span>
+        Higher van 't Hoff factor (<b>i</b>) splits into more dissolved ions, melting deeper freezes with fewer tons:<br>
+        • <b>Sugar (i=1)</b>: Cheap, mild frosts (&gt; −4.7°C)<br>
+        • <b>NaCl (i=2)</b>: Standard rock salt (down to −9.3°C)<br>
+        • <b>CaCl₂ / MgCl₂ (i=3)</b>: Deep freezes &amp; Black Ice emergencies!
+      </div>
+      <button class="primary-btn" id="btn-start" type="button" disabled>START SHIFT</button>
+      <div class="controls-hint" id="title-controls-hint">
+        Click/tap a solute (or keys 1–4), then click any icy road zone to dispatch a snow-salt truck.
+      </div>
+    </div>
+  </div>
+
+  <!-- Shift Summary / Victory / Game Over Modal -->
+  <div class="overlay-backdrop hidden" id="summary-overlay">
+    <div class="dispatch-panel">
+      <span class="panel-kicker" id="summary-kicker">SHIFT COMPLETE</span>
+      <h2 class="panel-title" id="summary-title">Shift 1 Cleared!</h2>
+      <p class="panel-subtitle" id="summary-subtitle">
+        Highways stayed open and civilian traffic cruised safely across the valley.
+      </p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="k">BUDGET LEFT</div>
+          <div class="v" id="stat-budget">$240</div>
+        </div>
+        <div class="stat-box">
+          <div class="k">PASSABILITY</div>
+          <div class="v" id="stat-pass">92%</div>
+        </div>
+        <div class="stat-box">
+          <div class="k">CHEM GRADE</div>
+          <div class="v" id="stat-grade">A</div>
+        </div>
+      </div>
+      <div class="chem-primer" id="summary-note">
+        Smart use of NaCl (i=2) and CaCl₂ (i=3) saved tons of salt on deep mountain freezes!
+      </div>
+      <button class="primary-btn" id="btn-summary-action" type="button">NEXT SHIFT</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
