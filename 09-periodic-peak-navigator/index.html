@@ -1,0 +1,853 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Periodic Peak Navigator — Trend Climber</title>
+  
+  <script type="importmap">
+  {"imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+    "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+  }}
+  </script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0b1324;
+      --panel-bg: rgba(11, 20, 38, 0.84);
+      --panel-border: rgba(86, 214, 240, 0.42);
+      --accent-cyan: #3ee6ff;
+      --accent-amber: #ffae34;
+      --accent-emerald: #38e89e;
+      --accent-coral: #ff5b69;
+      --text-main: #f0f7ff;
+      --text-dim: #9ab3cf;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hud-plate {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+      backdrop-filter: blur(6px);
+    }
+
+    /* Top HUD Row */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-hidden {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      visibility: hidden;
+    }
+
+    #mission-plate {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 9px 16px;
+      margin-left: 44px; /* Clear top-left host menu icon */
+      max-width: min(640px, 68vw);
+      flex-wrap: wrap;
+    }
+
+    .sector-tag {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent-amber);
+      border-right: 1px solid rgba(255, 255, 255, 0.18);
+      padding-right: 12px;
+      white-space: nowrap;
+    }
+
+    .mission-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mission-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+      line-height: 1.15;
+    }
+
+    .mission-rule {
+      font-size: 13px;
+      color: var(--accent-cyan);
+      letter-spacing: 0.03em;
+    }
+
+    .crystal-counter {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      background: rgba(56, 232, 158, 0.14);
+      border: 1px solid rgba(56, 232, 158, 0.45);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent-emerald);
+      white-space: nowrap;
+    }
+
+    #top-right-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    #score-plate {
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.1;
+    }
+
+    .score-label {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .score-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent-amber);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 8px 11px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--accent-cyan);
+      background: rgba(24, 48, 82, 0.92);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Telemetry Feedback Toast */
+    #toast-slot {
+      position: absolute;
+      left: 50%;
+      bottom: 84px;
+      transform: translateX(-50%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      max-width: min(560px, 88vw);
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    #feedback-toast {
+      padding: 7px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
+    }
+
+    #feedback-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #feedback-toast.good {
+      border-color: rgba(56, 232, 158, 0.75);
+      color: var(--accent-emerald);
+    }
+
+    #feedback-toast.bad {
+      border-color: rgba(255, 91, 105, 0.85);
+      color: #ff8e97;
+    }
+
+    #feedback-toast.info {
+      border-color: rgba(62, 230, 255, 0.8);
+      color: var(--accent-cyan);
+    }
+
+    /* Bottom HUD Row */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      transition: opacity 0.25s ease;
+    }
+
+    #element-plate {
+      padding: 10px 15px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      min-width: 220px;
+    }
+
+    .el-badge {
+      width: 48px;
+      height: 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(62, 230, 255, 0.12);
+      border: 1.5px solid var(--accent-cyan);
+      line-height: 1;
+    }
+
+    .el-z {
+      font-size: 11px;
+      color: var(--accent-cyan);
+      font-weight: 700;
+    }
+
+    .el-sym {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .el-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .el-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .el-val {
+      font-size: 13px;
+      color: var(--accent-amber);
+      font-weight: 700;
+    }
+
+    .el-spec {
+      font-size: 12px;
+      color: var(--accent-emerald);
+      letter-spacing: 0.05em;
+    }
+
+    #action-group {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+    }
+
+    #shield-plate {
+      padding: 10px 14px;
+      min-width: 176px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .shield-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .shield-bar-bg {
+      width: 100%;
+      height: 11px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .shield-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #27c8ff, #38e89e);
+      transition: width 0.2s ease, background 0.2s ease;
+    }
+
+    #shield-burst-btn {
+      pointer-events: auto;
+      position: relative;
+      overflow: hidden;
+      min-height: 52px;
+      min-width: 158px;
+      padding: 10px 16px;
+      background: rgba(14, 38, 66, 0.92);
+      border: 1.5px solid var(--accent-cyan);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.12s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    #shield-burst-btn.ready {
+      box-shadow: 0 0 16px rgba(62, 230, 255, 0.35);
+    }
+
+    #shield-burst-btn.active {
+      border-color: var(--accent-amber);
+      background: rgba(66, 48, 12, 0.92);
+      box-shadow: 0 0 22px rgba(255, 174, 52, 0.55);
+    }
+
+    #shield-burst-btn.cooldown {
+      border-color: rgba(154, 179, 207, 0.35);
+      color: var(--text-dim);
+      cursor: default;
+    }
+
+    #shield-burst-btn:active:not(.cooldown) {
+      transform: scale(0.96);
+    }
+
+    .burst-sub {
+      font-size: 11px;
+      color: var(--accent-cyan);
+      letter-spacing: 0.08em;
+    }
+
+    #shield-burst-btn.active .burst-sub {
+      color: var(--accent-amber);
+    }
+
+    /* Fullscreen Overlays (Title, Sector Clear, Game Over, Trend Key) */
+    .overlay-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: auto;
+      background: radial-gradient(circle at 50% 45%, rgba(8, 16, 32, 0.38), rgba(6, 11, 22, 0.72));
+      z-index: 25;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay-card {
+      width: min(560px, 94vw);
+      padding: 26px 30px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+    }
+
+    .title-kicker {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+    }
+
+    .title-main {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 46px);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      line-height: 1.05;
+      color: var(--text-main);
+      text-shadow: 0 3px 16px rgba(62, 230, 255, 0.35);
+    }
+
+    .title-desc {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #cfe0f5;
+      max-width: 460px;
+    }
+
+    .controls-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 14px;
+      font-size: 13px;
+      color: var(--text-dim);
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      width: 100%;
+    }
+
+    .controls-strip strong {
+      color: var(--accent-amber);
+    }
+
+    .primary-btn {
+      pointer-events: auto;
+      min-height: 48px;
+      padding: 12px 32px;
+      background: linear-gradient(135deg, #1ea8d8, #1479a8);
+      border: 1.5px solid var(--accent-cyan);
+      color: #ffffff;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+      box-shadow: 0 0 24px rgba(62, 230, 255, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover, .primary-btn:focus-visible {
+      filter: brightness(1.14);
+      outline: none;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .primary-btn[data-gate="loading"] {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .sector-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .sector-pill {
+      pointer-events: auto;
+      padding: 6px 11px;
+      min-height: 36px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(154, 179, 207, 0.3);
+      color: var(--text-dim);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .sector-pill.selected, .sector-pill:hover {
+      border-color: var(--accent-cyan);
+      color: var(--text-main);
+      background: rgba(62, 230, 255, 0.16);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .stat-box {
+      padding: 10px 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .stat-box-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .stat-box-val {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--accent-emerald);
+    }
+
+    .trend-key-list {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: left;
+      font-size: 14px;
+    }
+
+    .trend-key-row {
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border-left: 3px solid var(--accent-cyan);
+      line-height: 1.35;
+    }
+
+    .trend-key-row strong {
+      color: var(--accent-amber);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .secondary-btn {
+      pointer-events: auto;
+      min-height: 44px;
+      padding: 10px 20px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    /* Compact Landscape Phone & Editor Pane Reflow */
+    @media (max-width: 900px), (max-height: 460px) {
+      #ui-root {
+        padding: 8px 10px;
+      }
+      #toast-slot {
+        bottom: 66px;
+      }
+      #mission-plate {
+        padding: 6px 10px;
+        gap: 8px;
+        margin-left: 40px;
+      }
+      .mission-title {
+        font-size: 14px;
+      }
+      .mission-rule {
+        font-size: 12px;
+      }
+      .sector-tag {
+        font-size: 11px;
+        padding-right: 8px;
+      }
+      #element-plate {
+        padding: 6px 10px;
+        min-width: 175px;
+        gap: 8px;
+      }
+      .el-badge {
+        width: 40px;
+        height: 40px;
+      }
+      .el-sym {
+        font-size: 18px;
+      }
+      .el-name {
+        font-size: 14px;
+      }
+      #shield-plate {
+        min-width: 136px;
+        padding: 6px 10px;
+      }
+      #shield-burst-btn {
+        min-height: 46px;
+        min-width: 128px;
+        padding: 6px 12px;
+        font-size: 13px;
+      }
+      .overlay-card {
+        padding: 12px 18px;
+        gap: 7px;
+      }
+      .title-main {
+        font-size: 26px;
+      }
+      .title-desc {
+        font-size: 13px;
+        line-height: 1.3;
+      }
+      .primary-btn {
+        min-height: 42px;
+        padding: 8px 24px;
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <div id="ui-root">
+      <!-- Top HUD -->
+      <div id="hud-top" class="hud-hidden">
+        <div id="mission-plate" class="hud-plate">
+          <div id="hud-sector" class="sector-tag">SECTOR 1/6</div>
+          <div class="mission-info">
+            <div id="hud-mission-title" class="mission-title">CLIMB IONIZATION ENERGY ↑</div>
+            <div id="hud-mission-rule" class="mission-rule">Legal: Right → across period • Up ↑ group</div>
+          </div>
+          <div id="hud-crystals" class="crystal-counter">◆ 0 / 4</div>
+        </div>
+
+        <div id="top-right-group">
+          <div id="score-plate" class="hud-plate">
+            <span class="score-label">SCORE</span>
+            <span id="hud-score" class="score-val">0</span>
+          </div>
+          <button id="btn-help" class="icon-btn" type="button" title="Periodic Trends Guide">?</button>
+          <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio">🔊</button>
+        </div>
+      </div>
+
+      <!-- Feedback Toast -->
+      <div id="toast-slot">
+        <div id="feedback-toast" class="hud-plate"></div>
+      </div>
+
+      <!-- Bottom HUD -->
+      <div id="hud-bottom" class="hud-hidden">
+        <div id="element-plate" class="hud-plate">
+          <div class="el-badge">
+            <span id="hud-el-z" class="el-z">19</span>
+            <span id="hud-el-sym" class="el-sym">K</span>
+          </div>
+          <div class="el-meta">
+            <div id="hud-el-name" class="el-name">Potassium</div>
+            <div id="hud-el-val" class="el-val">IE: 419 kJ/mol</div>
+            <div id="hud-el-spec" class="el-spec">SPECTROMETER Mk.0</div>
+          </div>
+        </div>
+
+        <div id="action-group">
+          <div id="shield-plate" class="hud-plate">
+            <div class="shield-header">
+              <span>SHIELD</span>
+              <span id="hud-shield-pct">100%</span>
+            </div>
+            <div class="shield-bar-bg">
+              <div id="hud-shield-fill" class="shield-bar-fill"></div>
+            </div>
+          </div>
+          <button id="shield-burst-btn" class="ready" type="button">
+            <span id="burst-label">SHIELD BURST</span>
+            <span id="burst-sub" class="burst-sub">[SPACE] READY</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title Overlay -->
+    <div id="title-overlay" class="overlay-layer">
+      <div class="overlay-card hud-plate">
+        <div class="title-kicker">TREND CLIMBER • HS CHEMISTRY</div>
+        <h1 class="title-main">PERIODIC PEAK NAVIGATOR</h1>
+        <p class="title-desc">
+          Pilot your spectrometer rover across a 3D Periodic Table terrain. Collect Energy Crystals along legal ascending or descending periodic trends while avoiding shield drain and collapsing isotopes.
+        </p>
+        <div id="title-controls-hint" class="controls-strip">
+          <span><strong>WASD / Arrows / Click</strong> Move Tile</span>
+          <span><strong>SPACE</strong> Shield Burst</span>
+          <span><strong>Drag</strong> Tilt View</span>
+        </div>
+        <div id="sector-pills" class="sector-pills"></div>
+        <button id="btn-start" class="primary-btn" type="button" data-gate="loading">INITIALIZING…</button>
+      </div>
+    </div>
+
+    <!-- Sector Complete / Victory Overlay -->
+    <div id="clear-overlay" class="overlay-layer hud-hidden">
+      <div class="overlay-card hud-plate">
+        <div id="clear-kicker" class="title-kicker">SECTOR SURVEY COMPLETE</div>
+        <h2 id="clear-title" class="title-main" style="font-size: 32px;">PEAK REACHED</h2>
+        <p id="clear-takeaway" class="title-desc"></p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-box-label">SCORE</div>
+            <div id="clear-score" class="stat-box-val">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-label">ACCURACY</div>
+            <div id="clear-acc" class="stat-box-val">100%</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-label">BEST</div>
+            <div id="clear-best" class="stat-box-val">0</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-next-sector" class="primary-btn" type="button">NEXT SECTOR</button>
+          <button id="btn-replay-sector" class="secondary-btn" type="button">REPLAY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-overlay" class="overlay-layer hud-hidden">
+      <div class="overlay-card hud-plate">
+        <div class="title-kicker" style="color: var(--accent-coral);">SHIELD DEPLETED</div>
+        <h2 class="title-main" style="font-size: 32px;">ROVER OFFLINE</h2>
+        <p id="gameover-reason" class="title-desc">
+          Stepping against the active periodic trend drained your rover's shields. Use Shield Burst [SPACE] to cross valleys safely!
+        </p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-box-label">SCORE</div>
+            <div id="go-score" class="stat-box-val" style="color: var(--accent-amber);">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-label">CRYSTALS</div>
+            <div id="go-crystals" class="stat-box-val">0/4</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-label">BEST</div>
+            <div id="go-best" class="stat-box-val">0</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-retry" class="primary-btn" type="button">RETRY SECTOR</button>
+          <button id="btn-menu" class="secondary-btn" type="button">TITLE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Periodic Trends Field Guide Modal -->
+    <div id="help-overlay" class="overlay-layer hud-hidden">
+      <div class="overlay-card hud-plate">
+        <div class="title-kicker">SPECTROMETER FIELD GUIDE</div>
+        <h2 class="title-main" style="font-size: 28px;">PERIODIC TRENDS</h2>
+        <div class="trend-key-list">
+          <div class="trend-key-row">
+            <strong>Ionization Energy (IE):</strong> Energy to remove an electron. <strong>Increases → right</strong> (higher nuclear charge) and <strong>↑ up</strong> (less shielding).
+          </div>
+          <div class="trend-key-row">
+            <strong>Atomic Radius:</strong> Distance from nucleus to outer shell. <strong>Increases ← left</strong> (weaker nuclear pull) and <strong>↓ down</strong> (more electron shells).
+          </div>
+          <div class="trend-key-row">
+            <strong>Electronegativity (EN):</strong> Attraction for bonding electrons. <strong>Increases → right</strong> and <strong>↑ up</strong> toward Fluorine. Noble gases (Group 18) are inert!
+          </div>
+          <div class="trend-key-row" style="border-left-color: var(--accent-amber);">
+            <strong>Hazards &amp; Tools:</strong> Cracked amber tiles are <strong>Unstable Isotopes</strong> that collapse after you step on them. Activate <strong>Shield Burst</strong> to block trend drain!
+          </div>
+        </div>
+        <button id="btn-close-help" class="primary-btn" type="button">RESUME</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>

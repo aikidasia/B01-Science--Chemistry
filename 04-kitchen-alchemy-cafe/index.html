@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Kitchen Alchemy Cafe — Physical or Chemical?</title>
+  <style>
+    @font-face {
+      font-family: 'Lilita One';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Varela Round';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #f5dfb8;
+      font-family: 'Varela Round', sans-serif;
+      color: #3d2415;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Diegetic UI Overlay Layer */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      flex-wrap: nowrap;
+    }
+
+    .hud-stats-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding-left: 4px;
+      max-width: 44%;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #fff8eb;
+      border: 3px solid #4a2a16;
+      border-radius: 14px;
+      padding: 4px 10px;
+      box-shadow: 0 3px 0 #4a2a16;
+      font-family: 'Lilita One', sans-serif;
+      font-size: 17px;
+      color: #3d2415;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    .hud-pill.score-pill { background: #fff3d1; }
+    .hud-pill.streak-pill { background: #ffe0b2; color: #b84200; }
+    .hud-pill.streak-pill.hot { background: #ff9800; color: #fff; text-shadow: 0 1px 0 #5d2100; }
+    .hud-pill.rep-pill { background: #ffe5e5; color: #c62828; }
+    .hud-pill.token-pill { background: #dcfce7; color: #166534; }
+
+    .hud-pill-label {
+      font-family: 'Varela Round', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      opacity: 0.78;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: #fff8eb;
+      border: 3px solid #4a2a16;
+      border-radius: 12px;
+      min-width: 40px;
+      min-height: 36px;
+      padding: 4px 10px;
+      box-shadow: 0 3px 0 #4a2a16;
+      font-family: 'Lilita One', sans-serif;
+      font-size: 15px;
+      color: #4a2a16;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.08s ease;
+    }
+
+    .icon-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #4a2a16;
+    }
+
+    .icon-btn.upgrade-btn {
+      background: #fef08a;
+      color: #713f12;
+    }
+
+    /* Order Cards Strip */
+    #orders-strip {
+      display: flex;
+      align-items: stretch;
+      justify-content: flex-end;
+      gap: 8px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .order-card {
+      pointer-events: auto;
+      background: #fffaf0;
+      border: 3px solid #4a2a16;
+      border-radius: 14px;
+      box-shadow: 0 4px 0 #4a2a16;
+      padding: 6px 9px;
+      min-width: 172px;
+      max-width: 196px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: relative;
+      transition: transform 0.15s ease;
+    }
+
+    .order-card.physical {
+      border-top: 6px solid #0ea5e9;
+    }
+
+    .order-card.chemical {
+      border-top: 6px solid #f97316;
+    }
+
+    .order-card.urgent {
+      animation: pulseUrgent 0.6s infinite alternate;
+    }
+
+    @keyframes pulseUrgent {
+      from { transform: translateY(0); background: #fffaf0; }
+      to { transform: translateY(-2px); background: #fee2e2; }
+    }
+
+    .order-header {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .order-dish-img {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+      flex-shrink: 0;
+      background: #f6ebd4;
+      border-radius: 8px;
+      border: 2px solid #d4b996;
+      padding: 2px;
+    }
+
+    .order-title-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .order-dish-name {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 14px;
+      line-height: 1.1;
+      color: #3d2415;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+
+    .order-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 3px;
+    }
+
+    .order-badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 99px;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .order-badge.physical {
+      background: #bae6fd;
+      color: #0369a1;
+      border: 1.5px solid #0284c7;
+    }
+
+    .order-badge.chemical {
+      background: #fed7aa;
+      color: #c2410c;
+      border: 1.5px solid #ea580c;
+    }
+
+    .order-badge.mystery {
+      background: #e9d5ff;
+      color: #6b21a8;
+      border: 1.5px solid #9333ea;
+    }
+
+    .order-hint {
+      font-size: 10.5px;
+      color: #6b4423;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .patience-track {
+      width: 100%;
+      height: 7px;
+      background: #e5d5bc;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1.5px solid #4a2a16;
+    }
+
+    .patience-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.1s linear;
+    }
+
+    /* Bottom Context Tip Bar */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    #carrying-pill {
+      background: #fff8eb;
+      border: 3px solid #4a2a16;
+      border-radius: 16px;
+      box-shadow: 0 4px 0 #4a2a16;
+      padding: 6px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #3d2415;
+    }
+
+    #carrying-pill img {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+    }
+
+    #controls-hint {
+      background: rgba(61, 36, 21, 0.82);
+      color: #fff8eb;
+      border: 2px solid #f5c97b;
+      border-radius: 12px;
+      padding: 5px 12px;
+      font-size: 13px;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+    }
+
+    /* Fullscreen Overlays (Title, Inspection, Upgrades, GameOver) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(45, 25, 12, 0.56);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+      z-index: 30;
+    }
+
+    .cafe-card {
+      background: #fff9ee;
+      border: 4px solid #4a2a16;
+      border-radius: 24px;
+      box-shadow: 0 8px 0 #4a2a16, 0 14px 30px rgba(0, 0, 0, 0.35);
+      max-width: 660px;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .cafe-awning {
+      background: repeating-linear-gradient(
+        90deg,
+        #e85d35 0px,
+        #e85d35 32px,
+        #fff4df 32px,
+        #fff4df 64px
+      );
+      height: 22px;
+      border-bottom: 4px solid #4a2a16;
+    }
+
+    .cafe-body {
+      padding: 18px 22px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+    }
+
+    .game-title {
+      font-family: 'Lilita One', sans-serif;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.05;
+      color: #e85d35;
+      -webkit-text-stroke: 2px #4a2a16;
+      text-shadow: 0 4px 0 #4a2a16;
+      letter-spacing: 0.5px;
+    }
+
+    .game-subtitle {
+      font-family: 'Lilita One', sans-serif;
+      font-size: clamp(16px, 2.5vw, 22px);
+      color: #0284c7;
+      margin-top: -6px;
+    }
+
+    .title-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+    }
+
+    .science-box {
+      border: 3px solid #4a2a16;
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      line-height: 1.35;
+    }
+
+    .science-box.physical {
+      background: #e0f2fe;
+    }
+
+    .science-box.chemical {
+      background: #ffedd5;
+    }
+
+    .science-box h3 {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 17px;
+      margin-bottom: 4px;
+    }
+
+    .science-box.physical h3 { color: #0369a1; }
+    .science-box.chemical h3 { color: #c2410c; }
+
+    .primary-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: #22c55e;
+      color: #ffffff;
+      font-family: 'Lilita One', sans-serif;
+      font-size: 24px;
+      letter-spacing: 0.8px;
+      padding: 12px 34px;
+      min-height: 52px;
+      border: 4px solid #4a2a16;
+      border-radius: 16px;
+      box-shadow: 0 5px 0 #4a2a16;
+      text-shadow: 0 2px 0 #14532d;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    .primary-btn:hover:not(:disabled) {
+      background: #16a34a;
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #4a2a16;
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .title-controls-note {
+      font-size: 13.5px;
+      color: #5c3a21;
+      background: #f5e6cc;
+      padding: 6px 14px;
+      border-radius: 99px;
+      border: 2px solid #d4b996;
+    }
+
+    /* Inspection Modal */
+    .inspector-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      background: #fef3c7;
+      border: 3px solid #4a2a16;
+      border-radius: 16px;
+      padding: 10px 14px;
+      text-align: left;
+    }
+
+    .inspector-avatar {
+      width: 68px;
+      height: 68px;
+      object-fit: contain;
+      background: #fff9ee;
+      border: 3px solid #4a2a16;
+      border-radius: 14px;
+      flex-shrink: 0;
+    }
+
+    .inspector-title {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 23px;
+      color: #b45309;
+    }
+
+    .inspection-question {
+      font-size: 18px;
+      font-weight: 700;
+      color: #3d2415;
+      line-height: 1.35;
+      padding: 4px 6px;
+    }
+
+    .inspection-choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .choice-btn {
+      cursor: pointer;
+      font-family: 'Lilita One', sans-serif;
+      font-size: 20px;
+      padding: 14px 16px;
+      min-height: 56px;
+      border: 4px solid #4a2a16;
+      border-radius: 16px;
+      box-shadow: 0 5px 0 #4a2a16;
+      color: #fff;
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease;
+    }
+
+    .choice-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #4a2a16;
+    }
+
+    .choice-btn.physical-btn {
+      background: #0ea5e9;
+    }
+
+    .choice-btn.chemical-btn {
+      background: #f97316;
+    }
+
+    .inspection-feedback {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 3px solid #4a2a16;
+      font-size: 15px;
+      line-height: 1.35;
+      text-align: left;
+    }
+
+    .inspection-feedback.correct {
+      background: #dcfce7;
+      color: #14532d;
+    }
+
+    .inspection-feedback.wrong {
+      background: #fee2e2;
+      color: #7f1d1d;
+    }
+
+    /* Upgrades Modal */
+    .upgrades-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .upgrade-card {
+      background: #fff4df;
+      border: 3px solid #4a2a16;
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: left;
+      gap: 6px;
+    }
+
+    .upgrade-card-title {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 17px;
+      color: #4a2a16;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .upgrade-card-desc {
+      font-size: 12.5px;
+      color: #5c3a21;
+      line-height: 1.3;
+    }
+
+    .upgrade-buy-btn {
+      cursor: pointer;
+      background: #22c55e;
+      color: #fff;
+      font-family: 'Lilita One', sans-serif;
+      font-size: 15px;
+      padding: 7px 12px;
+      min-height: 40px;
+      border: 3px solid #4a2a16;
+      border-radius: 10px;
+      box-shadow: 0 3px 0 #4a2a16;
+    }
+
+    .upgrade-buy-btn:disabled {
+      background: #cbd5e1;
+      color: #475569;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Stats Summary Grid */
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .summary-stat {
+      background: #fff3d1;
+      border: 3px solid #4a2a16;
+      border-radius: 14px;
+      padding: 10px;
+    }
+
+    .summary-stat-val {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 26px;
+      color: #c2410c;
+    }
+
+    .summary-stat-lbl {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #5c3a21;
+    }
+
+    /* Compact Landscape Phone / Editor Pane Adjustments */
+    @media (max-width: 900px) {
+      .hud-pill {
+        font-size: 14px;
+        padding: 3px 8px;
+      }
+      .order-card {
+        width: 132px;
+        padding: 5px 6px;
+      }
+      .order-dish-img {
+        width: 30px;
+        height: 30px;
+      }
+      .order-dish-name {
+        font-size: 12.5px;
+      }
+      #controls-hint {
+        font-size: 11.5px;
+        padding: 4px 8px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      .cafe-body {
+        padding: 10px 14px 12px;
+        gap: 7px;
+      }
+      .game-title {
+        font-size: 28px;
+      }
+      .game-subtitle {
+        font-size: 15px;
+      }
+      .science-box {
+        padding: 6px 8px;
+        font-size: 12px;
+      }
+      .primary-btn {
+        font-size: 18px;
+        padding: 8px 22px;
+        min-height: 44px;
+      }
+      .order-card {
+        width: 124px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Playing HUD -->
+    <div id="hud-top" class="hidden">
+      <div class="hud-stats-cluster">
+        <div class="hud-pill score-pill">
+          <span class="hud-pill-label">Score</span>
+          <span id="hud-score">0</span>
+        </div>
+        <div id="hud-streak-pill" class="hud-pill streak-pill">
+          <span class="hud-pill-label">Streak</span>
+          <span id="hud-streak">x1</span>
+        </div>
+        <div class="hud-pill rep-pill">
+          <span id="hud-lives">❤️❤️❤️❤️❤️</span>
+        </div>
+        <div class="hud-pill token-pill">
+          <span class="hud-pill-label">♻️</span>
+          <span id="hud-tokens">0</span>
+        </div>
+        <button id="btn-open-upgrades" class="icon-btn upgrade-btn" title="Workbench Upgrades">
+          ⚙️ Lab
+        </button>
+        <button id="btn-mute" class="icon-btn" title="Toggle Sound">🔊</button>
+      </div>
+
+      <div id="orders-strip"></div>
+    </div>
+
+    <div id="hud-bottom" class="hidden">
+      <div id="carrying-pill">
+        <span id="carrying-label">Hands: Empty — Grab an ingredient!</span>
+      </div>
+      <div id="controls-hint">WASD / Arrows + Space, or Click any station!</div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="modal-backdrop">
+    <div class="cafe-card">
+      <div class="cafe-awning"></div>
+      <div class="cafe-body">
+        <div class="game-title">Kitchen Alchemy Cafe</div>
+        <div class="game-subtitle">Physical or Chemical?</div>
+
+        <div class="title-columns">
+          <div class="science-box physical">
+            <h3>❄️ Physical Stations (Blue)</h3>
+            <div><strong>Chop · Freeze · Dissolve</strong></div>
+            <div>Changes shape, state, or mix — <em>same substance</em>, often reversible!</div>
+          </div>
+          <div class="science-box chemical">
+            <h3>🔥 Chemical Stations (Orange)</h3>
+            <div><strong>Caramelize · Bake · Acid-Base</strong></div>
+            <div>Creates a <em>new substance</em>! Watch for <strong>bubbles, color shift, heat &amp; aroma</strong>!</div>
+          </div>
+        </div>
+
+        <div id="title-controls-note" class="title-controls-note">
+          Move with <strong>WASD / Arrows</strong> &amp; interact with <strong>Space / E</strong> — or simply <strong>Click / Tap</strong> any station!
+        </div>
+
+        <button id="btn-start-game" class="primary-btn" disabled>LOADING...</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lab Safety Inspection Modal -->
+  <div id="inspection-modal" class="modal-backdrop hidden">
+    <div class="cafe-card">
+      <div class="cafe-awning"></div>
+      <div class="cafe-body">
+        <div class="inspector-header">
+          <img class="inspector-avatar" src="assets/sprites/inspector.png" alt="Lab Safety Inspector">
+          <div>
+            <div class="inspector-title">📋 Lab Safety Spot-Check!</div>
+            <div style="font-size: 13px; color: #6b4423;">Kitchen rush paused — answer correctly for +250 pts &amp; +2 ♻️ Tokens!</div>
+          </div>
+        </div>
+
+        <div id="inspection-question" class="inspection-question"></div>
+
+        <div id="inspection-choices" class="inspection-choices">
+          <button id="btn-ans-physical" class="choice-btn physical-btn">❄️ PHYSICAL CHANGE</button>
+          <button id="btn-ans-chemical" class="choice-btn chemical-btn">🔥 CHEMICAL CHANGE</button>
+        </div>
+
+        <div id="inspection-feedback" class="inspection-feedback hidden"></div>
+        <button id="btn-inspection-continue" class="primary-btn hidden">BACK TO COOKING!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Workbench Upgrades Modal -->
+  <div id="upgrade-modal" class="modal-backdrop hidden">
+    <div class="cafe-card">
+      <div class="cafe-awning"></div>
+      <div class="cafe-body">
+        <div class="game-title" style="font-size: 30px;">⚙️ Science Workbench</div>
+        <div style="font-size: 14px; color: #5c3a21;">
+          Recycle scraped debris &amp; serve dishes to earn <strong>♻️ Tokens</strong>.
+          You have <strong id="upgrade-token-count" style="color: #166534; font-size: 18px;">0</strong> ♻️ Tokens!
+        </div>
+        <div id="upgrades-grid" class="upgrades-grid"></div>
+        <button id="btn-close-upgrades" class="primary-btn" style="font-size: 20px; padding: 10px 28px;">BACK TO KITCHEN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over / Shift Summary Overlay -->
+  <div id="gameover-overlay" class="modal-backdrop hidden">
+    <div class="cafe-card">
+      <div class="cafe-awning"></div>
+      <div class="cafe-body">
+        <div class="game-title" style="font-size: 36px;">Shift Complete!</div>
+        <div id="gameover-subtitle" class="game-subtitle">Great Kitchen Alchemy!</div>
+
+        <div class="summary-stats">
+          <div class="summary-stat">
+            <div id="sum-score" class="summary-stat-val">0</div>
+            <div class="summary-stat-lbl">Final Score</div>
+          </div>
+          <div class="summary-stat">
+            <div id="sum-best" class="summary-stat-val">0</div>
+            <div class="summary-stat-lbl">Best Score</div>
+          </div>
+          <div class="summary-stat">
+            <div id="sum-served" class="summary-stat-val">0</div>
+            <div class="summary-stat-lbl">Dishes Served</div>
+          </div>
+          <div class="summary-stat">
+            <div id="sum-inspections" class="summary-stat-val">0</div>
+            <div class="summary-stat-lbl">Inspections Passed</div>
+          </div>
+        </div>
+
+        <button id="btn-restart-game" class="primary-btn">PLAY AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

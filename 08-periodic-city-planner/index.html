@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Periodic City Planner</title>
+  <style>
+    @font-face {
+      font-family: 'Lilita One';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Varela Round';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #3c2f42;
+      --ink-soft: #63546b;
+      --cream: #fffaf2;
+      --cream-warm: #fef2df;
+      --border: #d8bfa6;
+      --border-strong: #5a4663;
+      --coral: #ff7e6b;
+      --amber: #f4a259;
+      --teal: #4ea89e;
+      --lavender: #9b89c9;
+      --violet: #7b6be0;
+      --ice: #7cbbe8;
+      --danger: #e25555;
+      --success: #3ca374;
+      --shadow: 0 4px 0 rgba(60, 47, 66, 0.22);
+      --shadow-lg: 0 8px 24px rgba(60, 47, 66, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #dce7f7;
+      font-family: 'Varela Round', sans-serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic HUD Overlay */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hud-interactive {
+      pointer-events: auto;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+
+    .top-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: rgba(255, 250, 242, 0.94);
+      border: 2.5px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 5px 12px;
+      box-shadow: var(--shadow);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .pill-title {
+      font-family: 'Lilita One', cursive;
+      font-size: 16px;
+      letter-spacing: 0.4px;
+      color: var(--ink);
+    }
+
+    .credits-val {
+      font-family: 'Lilita One', cursive;
+      font-size: 17px;
+      color: #d97706;
+    }
+
+    .audit-pill {
+      min-width: 170px;
+      gap: 8px;
+    }
+
+    .audit-bar-wrap {
+      width: 78px;
+      height: 10px;
+      background: #eadfce;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .audit-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #52b788, #f4a259, #e25555);
+      transition: width 0.15s linear;
+    }
+
+    .audit-pill.urgent {
+      background: #fff1f1;
+      border-color: var(--danger);
+      animation: pulseWarn 0.8s infinite alternate;
+    }
+
+    @keyframes pulseWarn {
+      from { transform: scale(1); }
+      to { transform: scale(1.03); }
+    }
+
+    .faulty-badge {
+      background: #ffe0e0;
+      color: #b91c1c;
+      border: 1.5px solid #e25555;
+      border-radius: 10px;
+      padding: 1px 7px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .hud-btn {
+      font-family: 'Lilita One', cursive;
+      font-size: 14px;
+      letter-spacing: 0.3px;
+      color: var(--ink);
+      background: var(--cream);
+      border: 2.5px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 7px 12px;
+      min-height: 38px;
+      min-width: 38px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    .hud-btn:hover {
+      background: #fff3df;
+      transform: translateY(-1px);
+    }
+
+    .hud-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(60, 47, 66, 0.25);
+    }
+
+    .hud-btn.primary {
+      background: linear-gradient(180deg, #ff9b85, #ff7e6b);
+      color: #fff;
+      text-shadow: 0 1.5px 0 rgba(60, 47, 66, 0.4);
+    }
+
+    .hud-btn.teal {
+      background: linear-gradient(180deg, #74c9be, #4ea89e);
+      color: #fff;
+      text-shadow: 0 1.5px 0 rgba(60, 47, 66, 0.35);
+    }
+
+    .hud-btn.amber {
+      background: linear-gradient(180deg, #ffcb77, #f4a259);
+      color: var(--ink);
+    }
+
+    .hud-btn:disabled {
+      opacity: 0.52;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Toast Banner */
+    #toast-area {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: min(560px, 92vw);
+    }
+
+    .toast {
+      background: rgba(255, 250, 242, 0.97);
+      border: 2.5px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 8px 16px;
+      box-shadow: var(--shadow-lg);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      text-align: center;
+      animation: toastIn 0.22s ease-out;
+    }
+
+    .toast.success { border-color: var(--success); background: #eefcf5; color: #1f5c3f; }
+    .toast.spark { border-color: #d97706; background: #fff9e6; color: #92400e; }
+    .toast.danger { border-color: var(--danger); background: #fff0f0; color: #991b1b; }
+    .toast.calm { border-color: var(--ice); background: #f0f8ff; color: #1e4b73; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Camera zoom controls (right side) */
+    .cam-controls {
+      position: fixed;
+      right: max(12px, env(safe-area-inset-right));
+      top: 66px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 12;
+      pointer-events: auto;
+    }
+
+    .cam-btn {
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      font-size: 17px;
+      border-radius: 12px;
+    }
+
+    /* Bottom Dock: Architect + Clue Inspector + Resident Queue */
+    .bottom-dock {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      pointer-events: none;
+    }
+
+    .architect-card {
+      pointer-events: auto;
+      background: rgba(255, 250, 242, 0.95);
+      border: 2.5px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 8px 10px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 340px;
+      flex-shrink: 0;
+    }
+
+    .architect-portrait {
+      width: 68px;
+      height: 68px;
+      border-radius: 14px;
+      border: 2px solid var(--border-strong);
+      background: linear-gradient(180deg, #eaf4ff, #fff0e6);
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .clue-panel {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .clue-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .clue-title {
+      font-family: 'Lilita One', cursive;
+      font-size: 15px;
+      color: var(--ink);
+      white-space: normal;
+      line-height: 1.15;
+    }
+
+    .clue-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .chip {
+      background: #f3eadb;
+      border: 1.5px solid #cbb7a0;
+      border-radius: 8px;
+      padding: 2px 6px;
+      font-size: 11.5px;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+
+    .chip strong { color: #5b3b75; }
+
+    .architect-quip {
+      font-size: 11.5px;
+      color: var(--ink-soft);
+      line-height: 1.25;
+    }
+
+    .hint-mini-btn {
+      font-family: 'Lilita One', cursive;
+      font-size: 11.5px;
+      background: #ffe8a3;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 2px 7px;
+      cursor: pointer;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .hint-mini-btn:hover { background: #ffda73; }
+
+    /* Resident Queue Strip */
+    .resident-dock {
+      pointer-events: auto;
+      flex: 1;
+      min-width: 0;
+      background: rgba(255, 250, 242, 0.93);
+      border: 2.5px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 8px 10px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .dock-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--ink-soft);
+      padding: 0 2px;
+    }
+
+    .dock-header strong {
+      font-family: 'Lilita One', cursive;
+      font-size: 13.5px;
+      color: var(--ink);
+      letter-spacing: 0.3px;
+    }
+
+    .resident-strip {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 3px;
+      scrollbar-width: thin;
+    }
+
+    .el-card {
+      flex: 0 0 auto;
+      width: 72px;
+      background: #fff;
+      border: 2.5px solid var(--border-strong);
+      border-radius: 13px;
+      padding: 5px 4px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      position: relative;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      box-shadow: 0 3px 0 rgba(60, 47, 66, 0.18);
+    }
+
+    .el-card:hover {
+      transform: translateY(-3px);
+    }
+
+    .el-card.selected {
+      transform: translateY(-5px) scale(1.04);
+      border-color: #d9534f;
+      box-shadow: 0 0 0 3px rgba(255, 126, 107, 0.45), 0 5px 0 rgba(60, 47, 66, 0.25);
+      background: #fff9f2;
+    }
+
+    .el-card .el-num {
+      font-size: 10.5px;
+      color: var(--ink-soft);
+      align-self: flex-start;
+      padding-left: 3px;
+      line-height: 1;
+    }
+
+    .el-card .el-sym {
+      font-family: 'Lilita One', cursive;
+      font-size: 22px;
+      line-height: 1.05;
+      color: var(--ink);
+    }
+
+    .el-card .el-name {
+      font-size: 10px;
+      color: var(--ink-soft);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 62px;
+    }
+
+    .el-card .el-band {
+      width: 100%;
+      height: 5px;
+      border-radius: 4px;
+      margin-top: 2px;
+    }
+
+    /* Title Overlay (over live animated city!) */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(255, 248, 238, 0.35), rgba(164, 186, 224, 0.55));
+      backdrop-filter: blur(2px);
+    }
+
+    #title-overlay.hidden {
+      display: none;
+    }
+
+    .title-card {
+      background: linear-gradient(180deg, #fffdf9, #fff2e1);
+      border: 3.5px solid var(--border-strong);
+      border-radius: 28px;
+      box-shadow: 0 12px 0 rgba(60, 47, 66, 0.22), 0 22px 48px rgba(60, 47, 66, 0.25);
+      padding: 24px 28px;
+      max-width: 560px;
+      width: 100%;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-hero-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      justify-content: center;
+    }
+
+    .title-architect {
+      width: 96px;
+      height: 96px;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 0 rgba(60, 47, 66, 0.2));
+    }
+
+    .title-heading {
+      font-family: 'Lilita One', cursive;
+      font-size: clamp(30px, 5vw, 44px);
+      line-height: 1.02;
+      color: var(--ink);
+      margin: 0;
+      text-shadow: 0 3px 0 #ffd7b5;
+    }
+
+    .title-sub {
+      font-size: 14px;
+      color: var(--ink-soft);
+      margin: 4px 0 0;
+    }
+
+    .title-bullets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+    }
+
+    .title-bullet {
+      background: rgba(255, 255, 255, 0.85);
+      border: 2px solid #d9c5b2;
+      border-radius: 14px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    .title-bullet strong {
+      display: block;
+      font-family: 'Lilita One', cursive;
+      font-size: 13.5px;
+      color: var(--ink);
+      margin-bottom: 2px;
+    }
+
+    .play-cta {
+      font-family: 'Lilita One', cursive;
+      font-size: 22px;
+      letter-spacing: 0.6px;
+      padding: 12px 36px;
+      min-height: 52px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #ff9982, #ff6f59);
+      color: #fff;
+      border: 3px solid var(--border-strong);
+      box-shadow: 0 5px 0 var(--border-strong);
+      cursor: pointer;
+      text-shadow: 0 2px 0 rgba(60, 47, 66, 0.4);
+      transition: transform 0.08s ease;
+    }
+
+    .play-cta:hover { transform: translateY(-2px); }
+    .play-cta:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--border-strong); }
+
+    /* Modals (Upgrades, Help, Level Complete, Game Over) */
+    #modal-root {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(60, 47, 66, 0.42);
+      backdrop-filter: blur(2px);
+    }
+
+    #modal-root.open { display: flex; }
+
+    .modal-box {
+      background: linear-gradient(180deg, #fffdf9, #fff3e3);
+      border: 3px solid var(--border-strong);
+      border-radius: 24px;
+      box-shadow: var(--shadow-lg);
+      padding: 20px 24px;
+      max-width: 520px;
+      width: 100%;
+      max-height: 86dvh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-family: 'Lilita One', cursive;
+      font-size: 26px;
+      margin: 0;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .upgrade-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #fff;
+      border: 2px solid #d9c5b2;
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .upgrade-info strong {
+      font-family: 'Lilita One', cursive;
+      font-size: 16px;
+      display: block;
+    }
+
+    .upgrade-info span {
+      font-size: 12.5px;
+      color: var(--ink-soft);
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+      border: 1.5px solid #d9c5b2;
+      border-radius: 11px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+
+    .legend-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1.5px solid var(--border-strong);
+      flex-shrink: 0;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    /* Compact / Mobile Landscape & Editor Pane Responsive Tweaks */
+    @media (max-width: 900px) {
+      .architect-card { width: 270px; padding: 6px 8px; }
+      .architect-portrait { width: 52px; height: 52px; }
+      .clue-title { font-size: 14px; }
+      .el-card { width: 62px; padding: 4px 3px; }
+      .el-card .el-sym { font-size: 19px; }
+      .pill { padding: 4px 9px; font-size: 12.5px; }
+      .pill-title { font-size: 14px; }
+      .audit-pill { min-width: 135px; }
+      .audit-bar-wrap { width: 52px; }
+    }
+
+    @media (max-height: 460px) {
+      #hud-root { padding: 6px 8px; }
+      .architect-card { width: 245px; padding: 5px 7px; gap: 6px; }
+      .architect-portrait { width: 44px; height: 44px; }
+      .architect-quip { display: none; }
+      .resident-dock { padding: 5px 8px; gap: 3px; }
+      .el-card { width: 58px; padding: 3px 2px; }
+      .el-card .el-sym { font-size: 17px; }
+      .title-card { padding: 14px 18px; gap: 8px; }
+      .title-architect { width: 64px; height: 64px; }
+      .title-bullets { gap: 6px; }
+      .title-bullet { padding: 5px 7px; font-size: 11px; }
+      .play-cta { padding: 8px 24px; min-height: 44px; font-size: 18px; }
+    }
+
+    @media (max-width: 640px) {
+      .bottom-dock { flex-direction: column; align-items: stretch; gap: 6px; }
+      .architect-card { width: 100%; }
+      .title-bullets { grid-template-columns: 1fr; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="hud-root">
+    <!-- Top Bar -->
+    <div class="top-bar" id="top-bar" style="display:none;">
+      <div class="top-group">
+        <div class="pill hud-interactive" id="level-pill">
+          <span class="pill-title" id="hud-level-name">District 1</span>
+          <span id="hud-progress">0/10</span>
+        </div>
+        <div class="pill hud-interactive" id="credits-pill">
+          <span>⚡</span>
+          <span class="credits-val" id="hud-credits">150</span>
+        </div>
+        <div class="pill audit-pill hud-interactive" id="audit-pill" title="Radioactive Inspector Audit Timer">
+          <span>☢️ Audit</span>
+          <div class="audit-bar-wrap"><div class="audit-bar-fill" id="hud-audit-fill"></div></div>
+          <span id="hud-audit-sec">35s</span>
+          <span class="faulty-badge" id="hud-faulty-badge" style="display:none;">0 ⚠</span>
+        </div>
+      </div>
+
+      <div class="top-group">
+        <button class="hud-btn amber hud-interactive" id="btn-upgrades" type="button">🛠 Upgrades</button>
+        <button class="hud-btn hud-interactive" id="btn-help" type="button">❓ Guide</button>
+        <button class="hud-btn hud-interactive" id="btn-mute" type="button" aria-label="Toggle Sound">🔊</button>
+      </div>
+    </div>
+
+    <!-- Bottom Dock -->
+    <div class="bottom-dock" id="bottom-dock" style="display:none;">
+      <div class="architect-card">
+        <img class="architect-portrait" src="assets/sprites/architect.png" alt="Urban Architect">
+        <div class="clue-panel">
+          <div class="clue-header">
+            <span class="clue-title" id="clue-title">Select a Resident</span>
+            <button class="hint-mini-btn" id="btn-hint" type="button">💡 Hint (40⚡)</button>
+          </div>
+          <div class="clue-chips" id="clue-chips"></div>
+          <div class="architect-quip" id="architect-quip">Pick an element card and click its home on the Periodic City grid!</div>
+        </div>
+      </div>
+
+      <div class="resident-dock">
+        <div class="dock-header">
+          <strong>Element Residents Queue</strong>
+          <span id="dock-tip">Click card → Click grid cell (or click ⚠ faulty building to relocate)</span>
+        </div>
+        <div class="resident-strip" id="resident-strip"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Camera Zoom Controls -->
+  <div class="cam-controls" id="cam-controls" style="display:none;">
+    <button class="hud-btn cam-btn" id="btn-zoom-in" type="button" title="Zoom In">+</button>
+    <button class="hud-btn cam-btn" id="btn-zoom-out" type="button" title="Zoom Out">−</button>
+    <button class="hud-btn cam-btn" id="btn-zoom-fit" type="button" title="Reset Camera">⌖</button>
+  </div>
+
+  <div id="toast-area"></div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-hero-row">
+        <img class="title-architect" src="assets/sprites/architect.png" alt="Periodic City Architect">
+        <div style="text-align:left;">
+          <h1 class="title-heading">Periodic City<br>Planner</h1>
+          <p class="title-sub">Rebuild the scrambled 18-column Periodic Metropolis!</p>
+        </div>
+      </div>
+
+      <div class="title-bullets">
+        <div class="title-bullet">
+          <strong>1. Read Clues</strong>
+          Check valence electrons, water reactivity, luster &amp; shells.
+        </div>
+        <div class="title-bullet">
+          <strong>2. Zone the Grid</strong>
+          Place each resident in its exact Group (col) &amp; Period (floor).
+        </div>
+        <div class="title-bullet">
+          <strong>3. Beat Audits</strong>
+          Fix ⚠ faulty isotopes before the Radioactive Inspector doubles fines!
+        </div>
+      </div>
+
+      <button class="play-cta" id="btn-start-game" type="button">Start Planning!</button>
+    </div>
+  </div>
+
+  <!-- Modal Root -->
+  <div id="modal-root">
+    <div class="modal-box" id="modal-content"></div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

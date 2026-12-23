@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Sink or Sail Shipyard</title>
+  <style>
+    @font-face {
+      font-family: 'Lilita One';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Varela Round';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --navy: #14283e;
+      --navy-deep: #0c1b2c;
+      --brass: #d9a441;
+      --brass-light: #f4d27a;
+      --brass-dark: #8c5f18;
+      --parchment: #faf2dc;
+      --parchment-deep: #ebdcb8;
+      --crimson: #c84438;
+      --emerald: #2d8a5e;
+      --amber: #d97c1e;
+      --ink: #1b2a38;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #14283e;
+      font-family: 'Varela Round', sans-serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Maritime UI Overlay */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(10px + var(--safe-top)) calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left));
+    }
+
+    .ui-interactive {
+      pointer-events: auto;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, rgba(20, 40, 62, 0.22), rgba(12, 27, 44, 0.62));
+      transition: opacity 0.25s ease;
+    }
+    #title-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .title-plaque {
+      background: linear-gradient(180deg, #fcf6e4 0%, #ebd9b0 100%);
+      border: 4px solid var(--navy);
+      box-shadow:
+        0 0 0 3px var(--brass),
+        0 14px 34px rgba(10, 22, 36, 0.55),
+        inset 0 2px 0 rgba(255, 255, 255, 0.7);
+      border-radius: 18px;
+      padding: 24px 34px 22px;
+      max-width: 560px;
+      width: min(92vw, 560px);
+      text-align: center;
+      position: relative;
+    }
+
+    .title-badge {
+      display: inline-block;
+      background: var(--navy);
+      color: var(--brass-light);
+      font-family: 'Lilita One', sans-serif;
+      font-size: 13px;
+      letter-spacing: 1.5px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      border: 2px solid var(--brass);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+
+    .title-heading {
+      font-family: 'Lilita One', sans-serif;
+      font-size: clamp(32px, 5.4vw, 50px);
+      line-height: 1.05;
+      color: var(--navy);
+      text-shadow: 0 3px 0 rgba(217, 164, 65, 0.45);
+      margin: 2px 0 10px;
+    }
+
+    .title-sub {
+      font-size: clamp(14px, 1.9vw, 16px);
+      line-height: 1.4;
+      color: #2c4356;
+      margin: 0 0 18px;
+    }
+
+    .btn-brass {
+      font-family: 'Lilita One', sans-serif;
+      font-size: clamp(18px, 2.5vw, 23px);
+      letter-spacing: 0.6px;
+      color: #14283e;
+      background: linear-gradient(180deg, #ffe082 0%, #e0a534 100%);
+      border: 3px solid var(--navy);
+      border-radius: 14px;
+      padding: 12px 30px;
+      min-height: 48px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--navy), 0 8px 18px rgba(0,0,0,0.28);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.1s ease;
+    }
+    .btn-brass:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+    .btn-brass:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--navy);
+    }
+
+    .btn-navy {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 15px;
+      color: var(--parchment);
+      background: linear-gradient(180deg, #24466b 0%, #14283e 100%);
+      border: 2.5px solid var(--brass);
+      border-radius: 10px;
+      padding: 8px 14px;
+      min-height: 40px;
+      min-width: 40px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #0a1522;
+      transition: transform 0.08s ease, filter 0.1s ease;
+    }
+    .btn-navy:hover { filter: brightness(1.12); }
+    .btn-navy:active { transform: translateY(2px); }
+
+    .btn-launch {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 18px;
+      color: #fffef5;
+      background: linear-gradient(180deg, #3bb273 0%, #247a4d 100%);
+      border: 3px solid var(--navy);
+      border-radius: 12px;
+      padding: 10px 20px;
+      min-height: 46px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--navy);
+      transition: transform 0.08s ease, filter 0.1s ease;
+      white-space: nowrap;
+    }
+    .btn-launch:hover { filter: brightness(1.08); }
+    .btn-launch:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--navy); }
+    .btn-launch.btn-reset {
+      background: linear-gradient(180deg, #e06354 0%, #b53528 100%);
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+    #hud-top.hidden, #hud-bottom.hidden {
+      display: none;
+    }
+
+    .hud-plate {
+      background: linear-gradient(180deg, rgba(250, 242, 220, 0.96) 0%, rgba(235, 220, 184, 0.96) 100%);
+      border: 3px solid var(--navy);
+      box-shadow: 0 0 0 2px var(--brass), 0 4px 12px rgba(10, 22, 36, 0.35);
+      border-radius: 12px;
+      padding: 6px 12px;
+    }
+
+    /* Left Level & Budget Plate */
+    .level-plate {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 1;
+      min-width: 0;
+    }
+    .level-title-wrap {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+    .level-name {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 17px;
+      color: var(--navy);
+      white-space: nowrap;
+    }
+    .level-meta {
+      font-size: 12.5px;
+      color: #365066;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .level-meta b {
+      color: var(--navy);
+    }
+
+    /* Center Live Density Gauge */
+    .density-plate {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 260px;
+      max-width: 410px;
+      flex: 1 1 320px;
+      padding: 6px 14px 8px;
+    }
+    .density-formula-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      font-size: 13.5px;
+      color: #294156;
+      flex-wrap: wrap;
+    }
+    .density-value {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 20px;
+      padding: 1px 8px;
+      border-radius: 7px;
+      border: 2px solid var(--navy);
+      background: #e9f7ef;
+      color: #1c6b45;
+    }
+    .density-value.danger {
+      background: #fdeae8;
+      color: #b52a1e;
+    }
+    .density-value.warn {
+      background: #fff4dd;
+      color: #9e5a08;
+    }
+
+    .gauge-track {
+      position: relative;
+      width: 100%;
+      height: 14px;
+      background: #1b3147;
+      border: 2px solid var(--navy);
+      border-radius: 999px;
+      margin-top: 5px;
+      overflow: visible;
+    }
+    .gauge-fill {
+      height: 100%;
+      border-radius: 999px;
+      width: 40%;
+      background: linear-gradient(90deg, #3cc47c, #79db88);
+      transition: width 0.14s ease, background 0.14s ease;
+    }
+    .gauge-fill.warn {
+      background: linear-gradient(90deg, #e8a427, #f4c64b);
+    }
+    .gauge-fill.danger {
+      background: linear-gradient(90deg, #d94638, #f26c5a);
+    }
+    .gauge-liquid-marker {
+      position: absolute;
+      top: -5px;
+      bottom: -5px;
+      width: 4px;
+      background: #ffffff;
+      border: 1.5px solid var(--navy);
+      border-radius: 2px;
+      transform: translateX(-50%);
+      z-index: 2;
+    }
+    .gauge-subrow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      font-size: 11.5px;
+      margin-top: 4px;
+      color: #2c4559;
+      gap: 8px;
+    }
+    .plimsoll-pill {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 12px;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: #1b3147;
+      color: #79e2a4;
+      letter-spacing: 0.4px;
+    }
+    .plimsoll-pill.warn { color: #ffd466; }
+    .plimsoll-pill.danger { color: #ff8075; }
+
+    /* Right Utility Controls */
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Harbor Master Speech Banner */
+    #harbor-tip {
+      align-self: center;
+      margin-top: 6px;
+      background: rgba(20, 40, 62, 0.9);
+      color: var(--parchment);
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+      padding: 5px 14px;
+      font-size: 13.5px;
+      max-width: min(92vw, 660px);
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      transition: opacity 0.2s ease;
+    }
+    #harbor-tip.hidden { display: none; }
+    #harbor-tip b { color: var(--brass-light); }
+
+    /* Bottom Palette / Sailing Controls */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .palette-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 6px 10px;
+    }
+
+    .mat-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: #fff9ea;
+      border: 2.5px solid #486075;
+      border-radius: 10px;
+      padding: 5px 9px;
+      min-height: 46px;
+      cursor: pointer;
+      transition: transform 0.08s ease, border-color 0.1s ease, background 0.1s ease;
+      text-align: left;
+    }
+    .mat-btn:hover { background: #fff2cc; }
+    .mat-btn.active {
+      border-color: var(--navy);
+      background: #ffe8a3;
+      box-shadow: 0 0 0 2px var(--brass), 0 3px 0 var(--navy);
+      transform: translateY(-2px);
+    }
+    .mat-icon {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    .mat-info {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+    .mat-name {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 14px;
+      color: var(--navy);
+    }
+    .mat-stat {
+      font-size: 11px;
+      color: #425a6e;
+      white-space: nowrap;
+    }
+
+    .sail-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sail-controls.hidden { display: none; }
+
+    .throttle-btn {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 16px;
+      color: var(--navy);
+      background: linear-gradient(180deg, #fcf6e4 0%, #e7d4a5 100%);
+      border: 3px solid var(--navy);
+      border-radius: 12px;
+      padding: 10px 18px;
+      min-height: 48px;
+      min-width: 96px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--navy);
+    }
+    .throttle-btn.active, .throttle-btn:active {
+      background: linear-gradient(180deg, #ffe082 0%, #e0a534 100%);
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--navy);
+    }
+
+    /* Result / Level Select Modals */
+    #modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      background: rgba(12, 27, 44, 0.58);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    #modal-backdrop.hidden { display: none; }
+
+    .modal-card {
+      background: linear-gradient(180deg, #fcf6e4 0%, #ebd9b0 100%);
+      border: 4px solid var(--navy);
+      box-shadow: 0 0 0 3px var(--brass), 0 14px 36px rgba(0, 0, 0, 0.5);
+      border-radius: 16px;
+      padding: 20px 26px;
+      width: min(92vw, 490px);
+      text-align: center;
+    }
+    .modal-title {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 30px;
+      color: var(--navy);
+      margin: 0 0 8px;
+    }
+    .modal-body {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #294156;
+      margin: 0 0 14px;
+    }
+    .medal-row {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin: 10px 0 14px;
+    }
+    .medal-badge {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 18px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 3px solid var(--navy);
+    }
+    .medal-gold { background: linear-gradient(180deg, #ffe57f, #e0a01c); color: var(--navy); }
+    .medal-silver { background: linear-gradient(180deg, #eef4f8, #a9bac8); color: var(--navy); }
+    .medal-bronze { background: linear-gradient(180deg, #f2b588, #b86834); color: #fffaf0; }
+
+    .report-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 10px 0 16px;
+    }
+    .report-cell {
+      background: rgba(255, 255, 255, 0.65);
+      border: 2px solid #9ab0c2;
+      border-radius: 9px;
+      padding: 6px;
+    }
+    .report-label { font-size: 11px; color: #466075; text-transform: uppercase; }
+    .report-val { font-family: 'Lilita One', sans-serif; font-size: 18px; color: var(--navy); }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .level-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 12px 0 16px;
+      max-height: 52vh;
+      overflow-y: auto;
+      text-align: left;
+    }
+    .level-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #fff9ea;
+      border: 2.5px solid var(--navy);
+      border-radius: 10px;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    .level-row:hover { background: #ffefc2; }
+    .level-row.current {
+      background: #ffe69b;
+      box-shadow: 0 0 0 2px var(--brass);
+    }
+    .level-row-name { font-family: 'Lilita One', sans-serif; font-size: 16px; color: var(--navy); }
+    .level-row-sub { font-size: 12px; color: #3c566b; }
+    .level-row-medal { font-family: 'Lilita One', sans-serif; font-size: 14px; color: var(--navy); }
+
+    /* Compact responsive adjustments for narrow editor pane & landscape phones */
+    @media (max-width: 900px) {
+      #ui-root { padding: 6px 8px; }
+      .hud-plate { padding: 4px 8px; border-width: 2.5px; }
+      .level-name { font-size: 14px; }
+      .level-meta { font-size: 11px; gap: 6px; }
+      .density-plate { min-width: 200px; padding: 4px 10px 5px; }
+      .density-formula-row { font-size: 11.5px; gap: 5px; }
+      .density-value { font-size: 16px; padding: 0 6px; }
+      .gauge-subrow { font-size: 10.5px; }
+      .mat-btn { padding: 4px 6px; min-height: 44px; gap: 5px; }
+      .mat-icon { width: 24px; height: 24px; }
+      .mat-name { font-size: 12.5px; }
+      .mat-stat { font-size: 10px; }
+      .btn-launch { font-size: 15px; padding: 8px 14px; min-height: 44px; }
+      .btn-navy { font-size: 13px; padding: 6px 10px; min-height: 40px; }
+      #harbor-tip { font-size: 12px; padding: 4px 10px; margin-top: 3px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay (sits over live animated harbor) -->
+  <div id="title-overlay" class="ui-interactive">
+    <div class="title-plaque">
+      <div class="title-badge">Maritime Physics &amp; Density</div>
+      <h1 class="title-heading">Sink or Sail Shipyard</h1>
+      <p class="title-sub">
+        Build cargo barges from cork, wood, aluminum, steel, and ballast.
+        Keep <b>Average Density (Mass ÷ Volume)</b> below the water's density,
+        guard the <b>Plimsoll waterline</b>, and prevent hull buckling!
+      </p>
+      <button id="btn-start-game" class="btn-brass ui-interactive" type="button">
+        Open Shipyard
+      </button>
+    </div>
+  </div>
+
+  <!-- Active Gameplay HUD -->
+  <div id="ui-root">
+    <div style="display:flex; flex-direction:column; width:100%;">
+      <div id="hud-top" class="hidden">
+        <!-- Left: Level & Cost -->
+        <div class="hud-plate level-plate ui-interactive">
+          <button id="btn-levels" class="btn-navy" type="button" title="Select Harbor Level">Harbors</button>
+          <div class="level-title-wrap">
+            <div id="hud-level-name" class="level-name">1. Freshwater Harbor</div>
+            <div class="level-meta">
+              <span>Cost: <b id="hud-cost">$0</b> / <span id="hud-gold-cap">$110</span></span>
+              <span>Liquid: <b id="hud-liquid-label">Freshwater 1.00</b></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center: Live Density Gauge -->
+        <div class="hud-plate density-plate">
+          <div class="density-formula-row">
+            <span>Mass <b id="hud-mass">0.0</b> ÷ Vol <b id="hud-vol">0</b> =</span>
+            <span id="hud-density" class="density-value">0.00 g/cm³</span>
+          </div>
+          <div class="gauge-track">
+            <div id="hud-gauge-fill" class="gauge-fill"></div>
+            <div id="hud-liquid-marker" class="gauge-liquid-marker" style="left: 66%;"></div>
+          </div>
+          <div class="gauge-subrow">
+            <span id="hud-buoy-status">Ready to build</span>
+            <span id="hud-plimsoll" class="plimsoll-pill">PLIMSOLL: SAFE</span>
+          </div>
+        </div>
+
+        <!-- Right: Utility Buttons -->
+        <div class="hud-actions ui-interactive">
+          <button id="btn-clear" class="btn-navy" type="button" title="Clear Hull Blocks">Clear</button>
+          <button id="btn-mute" class="btn-navy" type="button" title="Toggle Sound">SFX: On</button>
+        </div>
+      </div>
+
+      <div id="harbor-tip" class="hidden"></div>
+    </div>
+
+    <!-- Bottom: Material Palette (Build) OR Throttle (Sail) + Launch/Reset -->
+    <div id="hud-bottom" class="hidden">
+      <div id="build-palette" class="hud-plate palette-bar ui-interactive"></div>
+
+      <div id="sail-controls" class="sail-controls hidden ui-interactive">
+        <button id="btn-astern" class="throttle-btn" type="button">← Astern</button>
+        <button id="btn-ahead" class="throttle-btn" type="button">Ahead →</button>
+      </div>
+
+      <div class="ui-interactive" style="display:flex; gap:8px; align-items:center;">
+        <button id="btn-launch" class="btn-launch" type="button">Launch Barge</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result / Harbor Select Modal -->
+  <div id="modal-backdrop" class="hidden ui-interactive">
+    <div id="modal-card" class="modal-card"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
