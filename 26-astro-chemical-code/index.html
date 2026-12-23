@@ -1,0 +1,1047 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Astro Chemical Code</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-dark: #070b11;
+      --panel-bg: rgba(9, 16, 26, 0.88);
+      --panel-border: rgba(45, 212, 232, 0.36);
+      --cyan: #38e8ff;
+      --cyan-soft: rgba(56, 232, 255, 0.16);
+      --green: #32ff9a;
+      --green-soft: rgba(50, 255, 154, 0.18);
+      --amber: #ffaa33;
+      --amber-soft: rgba(255, 170, 51, 0.18);
+      --danger: #ff5c72;
+      --text-main: #e6f4f9;
+      --text-muted: #8fb1c4;
+      --font-ui: 'Chakra Petch', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Overlay Root */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      gap: 10px;
+      transition: filter 0.25s ease;
+    }
+
+    #ui-layer.power-flicker .holo-panel {
+      animation: holoFlicker 0.24s steps(2, end) infinite;
+    }
+
+    #ui-layer.boost-active .console-shell {
+      border-color: rgba(50, 255, 154, 0.72);
+      box-shadow: 0 0 28px rgba(50, 255, 154, 0.22), inset 0 0 18px rgba(56, 232, 255, 0.12);
+    }
+
+    @keyframes holoFlicker {
+      0% { opacity: 0.96; }
+      40% { opacity: 0.74; }
+      70% { opacity: 0.92; }
+      100% { opacity: 0.80; }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    .hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-left: 44px; /* safe room for host Play menu on phones */
+      min-height: 44px;
+      flex-shrink: 0;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(8, 15, 24, 0.88);
+      border: 1px solid rgba(56, 232, 255, 0.35);
+      border-radius: 6px;
+      padding: 6px 12px;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      font-size: 14px;
+      line-height: 1.1;
+    }
+
+    .hud-label {
+      color: var(--text-muted);
+      font-size: 11px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .hud-val {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--cyan);
+      text-shadow: 0 0 10px rgba(56, 232, 255, 0.45);
+    }
+
+    .hud-val.amber {
+      color: var(--amber);
+      text-shadow: 0 0 10px rgba(255, 170, 51, 0.45);
+    }
+
+    .hud-val.green {
+      color: var(--green);
+      text-shadow: 0 0 10px rgba(50, 255, 154, 0.5);
+    }
+
+    .boost-meter-wrap {
+      width: 66px;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(50, 255, 154, 0.3);
+    }
+
+    .boost-meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--amber), var(--green));
+      transition: width 0.15s linear;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 40px;
+      min-height: 36px;
+      padding: 6px 11px;
+      background: rgba(11, 20, 32, 0.9);
+      border: 1px solid rgba(255, 170, 51, 0.45);
+      border-radius: 6px;
+      color: var(--amber);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      background: rgba(255, 170, 51, 0.2);
+      border-color: var(--amber);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Main Split Layout: Left = live Phaser pod/wheel/vials, Right = diegetic chemistry console */
+    .play-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(250px, 41%) minmax(340px, 59%);
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    /* Left dock HUD callout */
+    .left-dock-overlay {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 0;
+      padding: 4px 2px;
+    }
+
+    .sample-header-plate {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 3px;
+      align-self: flex-start;
+      background: rgba(7, 13, 21, 0.86);
+      border: 1px solid rgba(255, 170, 51, 0.42);
+      border-left: 3px solid var(--amber);
+      border-radius: 6px;
+      padding: 7px 12px;
+      max-width: 100%;
+    }
+
+    .sample-code-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--amber);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .sample-name {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.15;
+    }
+
+    .peak-badge {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--cyan);
+      margin-top: 2px;
+    }
+
+    .vial-hint-bar {
+      align-self: flex-start;
+      background: rgba(7, 13, 21, 0.84);
+      border: 1px solid rgba(56, 232, 255, 0.28);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .vial-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .active-buff-banner {
+      align-self: flex-start;
+      background: rgba(10, 32, 26, 0.92);
+      border: 1px solid var(--green);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--green);
+      letter-spacing: 0.05em;
+      box-shadow: 0 0 14px rgba(50, 255, 154, 0.25);
+    }
+
+    /* Right Diegetic Console Panel */
+    .console-shell {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), inset 0 0 24px rgba(56, 232, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      padding: 12px 14px;
+      gap: 10px;
+      min-height: 0;
+      overflow-y: auto;
+      position: relative;
+    }
+
+    /* Stage Stepper */
+    .stage-stepper {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .stage-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(15, 25, 39, 0.85);
+      border: 1px solid rgba(143, 177, 196, 0.24);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .stage-pill .led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #334658;
+      flex-shrink: 0;
+    }
+
+    .stage-pill.active {
+      border-color: var(--amber);
+      background: rgba(255, 170, 51, 0.14);
+      color: #fff6e5;
+    }
+
+    .stage-pill.active .led {
+      background: var(--amber);
+      box-shadow: 0 0 8px var(--amber);
+    }
+
+    .stage-pill.done {
+      border-color: rgba(50, 255, 154, 0.55);
+      background: rgba(50, 255, 154, 0.12);
+      color: var(--green);
+    }
+
+    .stage-pill.done .led {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    /* Tutorial / Stage Instruction Strip */
+    .stage-guide {
+      background: rgba(56, 232, 255, 0.09);
+      border: 1px solid rgba(56, 232, 255, 0.3);
+      border-left: 3px solid var(--cyan);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: #d7f5fc;
+      flex-shrink: 0;
+    }
+
+    .stage-guide strong {
+      color: var(--amber);
+    }
+
+    /* Element Decoder Rows */
+    .elements-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      min-height: 0;
+      justify-content: center;
+    }
+
+    .element-row {
+      display: grid;
+      grid-template-columns: 128px 1fr;
+      align-items: center;
+      gap: 10px;
+      background: rgba(13, 22, 35, 0.9);
+      border: 1px solid rgba(56, 232, 255, 0.22);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .el-info {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .el-symbol {
+      width: 40px;
+      height: 40px;
+      border-radius: 7px;
+      background: rgba(56, 232, 255, 0.14);
+      border: 1.5px solid var(--cyan);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .el-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .el-pct {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .el-amass {
+      font-size: 11px;
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    .el-choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+
+    .dial-opt {
+      min-height: 38px;
+      min-width: 72px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: rgba(20, 33, 51, 0.95);
+      border: 1.5px solid rgba(143, 177, 196, 0.35);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .dial-opt:hover {
+      border-color: var(--cyan);
+      background: rgba(56, 232, 255, 0.16);
+    }
+
+    .dial-opt.selected {
+      border-color: var(--amber);
+      background: rgba(255, 170, 51, 0.24);
+      color: #fff8ea;
+      box-shadow: 0 0 12px rgba(255, 170, 51, 0.35);
+    }
+
+    .dial-opt.correct-lock {
+      border-color: var(--green);
+      background: rgba(50, 255, 154, 0.22);
+      color: var(--green);
+    }
+
+    /* Stage 3 Scaling & Molecular Peak Panel */
+    .stage3-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+      justify-content: center;
+    }
+
+    .scale-card {
+      background: rgba(13, 22, 35, 0.92);
+      border: 1px solid rgba(56, 232, 255, 0.26);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .scale-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .scale-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mult-btn {
+      min-width: 44px;
+      min-height: 38px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(20, 33, 51, 0.95);
+      border: 1.5px solid rgba(143, 177, 196, 0.35);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mult-btn.selected {
+      border-color: var(--cyan);
+      background: rgba(56, 232, 255, 0.22);
+      color: var(--cyan);
+      box-shadow: 0 0 10px rgba(56, 232, 255, 0.35);
+    }
+
+    .formula-readout-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: rgba(7, 14, 24, 0.92);
+      border: 1px solid rgba(50, 255, 154, 0.32);
+      border-radius: 8px;
+      padding: 9px 12px;
+      align-items: center;
+    }
+
+    .formula-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .formula-big {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--green);
+      letter-spacing: 0.04em;
+      text-shadow: 0 0 12px rgba(50, 255, 154, 0.45);
+    }
+
+    .formula-big sub {
+      font-size: 14px;
+      vertical-align: -0.22em;
+    }
+
+    .mass-compare {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    .mass-compare .match {
+      color: var(--green);
+    }
+
+    .mass-compare .mismatch {
+      color: var(--amber);
+    }
+
+    /* Footer Action Row */
+    .console-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+      margin-top: auto;
+    }
+
+    .status-msg {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      min-height: 20px;
+      flex: 1;
+    }
+
+    .status-msg.err {
+      color: var(--danger);
+    }
+
+    .status-msg.ok {
+      color: var(--green);
+    }
+
+    .primary-action-btn {
+      min-height: 44px;
+      padding: 10px 20px;
+      border-radius: 7px;
+      background: linear-gradient(180deg, rgba(255, 180, 60, 0.95), rgba(214, 126, 22, 0.95));
+      border: 1.5px solid #ffd588;
+      color: #0b1118;
+      font-family: var(--font-ui);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(255, 170, 51, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .primary-action-btn.transmit {
+      background: linear-gradient(180deg, rgba(55, 245, 158, 0.95), rgba(20, 182, 114, 0.95));
+      border-color: #a6ffd6;
+      box-shadow: 0 0 22px rgba(50, 255, 154, 0.45);
+    }
+
+    .primary-action-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-action-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Fullscreen Title & Game Over Overlays */
+    .screen-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 35% 50%, rgba(8, 22, 34, 0.52), rgba(4, 8, 14, 0.84));
+      pointer-events: auto;
+    }
+
+    .overlay-frame {
+      width: min(560px, 94vw);
+      background: rgba(8, 16, 26, 0.92);
+      border: 2px solid rgba(56, 232, 255, 0.55);
+      border-radius: 12px;
+      padding: 26px 28px;
+      box-shadow: 0 0 42px rgba(56, 232, 255, 0.2), inset 0 0 30px rgba(56, 232, 255, 0.07);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .overlay-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      color: var(--amber);
+      text-transform: uppercase;
+    }
+
+    .overlay-title {
+      margin: 0;
+      font-size: clamp(28px, 4.6vw, 44px);
+      line-height: 1.08;
+      letter-spacing: 0.06em;
+      color: #f0fcff;
+      text-shadow: 0 0 24px rgba(56, 232, 255, 0.55);
+      text-transform: uppercase;
+    }
+
+    .overlay-desc {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.48;
+      color: #bdd8e6;
+      max-width: 460px;
+    }
+
+    .overlay-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+
+    .step-chip {
+      background: rgba(16, 28, 44, 0.9);
+      border: 1px solid rgba(56, 232, 255, 0.3);
+      border-radius: 7px;
+      padding: 8px 6px;
+      font-size: 12px;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .step-chip span {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 400;
+      margin-top: 2px;
+    }
+
+    .cta-btn {
+      min-height: 50px;
+      min-width: 220px;
+      padding: 12px 28px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #38e8ff, #14a4c4);
+      border: 2px solid #b5f7ff;
+      color: #04131c;
+      font-family: var(--font-ui);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(56, 232, 255, 0.45);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .cta-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .cta-btn:active {
+      transform: scale(0.96);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .stat-box {
+      background: rgba(13, 24, 38, 0.92);
+      border: 1px solid rgba(255, 170, 51, 0.35);
+      border-radius: 7px;
+      padding: 10px 8px;
+    }
+
+    .stat-box .k {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .stat-box .v {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--amber);
+      margin-top: 4px;
+    }
+
+    /* Help Modal */
+    .help-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 8, 14, 0.78);
+      pointer-events: auto;
+      padding: 16px;
+    }
+
+    .help-card {
+      width: min(500px, 92vw);
+      background: rgba(9, 17, 28, 0.96);
+      border: 1.5px solid var(--cyan);
+      border-radius: 10px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .help-card h3 {
+      margin: 0;
+      color: var(--cyan);
+      font-size: 20px;
+      letter-spacing: 0.06em;
+    }
+
+    .help-card p {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #cfe4f0;
+    }
+
+    /* Compact Landscape Phone Responsive (844x390 and similar) */
+    @media (max-height: 460px), (max-width: 880px) {
+      #ui-layer {
+        padding: 6px 10px;
+        gap: 6px;
+      }
+      .hud-bar {
+        min-height: 34px;
+        padding-left: 40px;
+      }
+      .hud-pill {
+        padding: 4px 8px;
+        font-size: 12px;
+        gap: 5px;
+      }
+      .hud-val {
+        font-size: 13px;
+      }
+      .play-grid {
+        grid-template-columns: minmax(195px, 36%) minmax(310px, 64%);
+        gap: 8px;
+      }
+      .sample-header-plate {
+        padding: 5px 8px;
+      }
+      .sample-name {
+        font-size: 14px;
+      }
+      .peak-badge {
+        font-size: 11px;
+      }
+      .vial-hint-bar {
+        font-size: 11px;
+        padding: 4px 7px;
+      }
+      .console-shell {
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .stage-pill {
+        padding: 4px 6px;
+        font-size: 11px;
+      }
+      .stage-guide {
+        padding: 5px 8px;
+        font-size: 12px;
+      }
+      .element-row {
+        grid-template-columns: 104px 1fr;
+        padding: 5px 8px;
+        gap: 6px;
+      }
+      .el-symbol {
+        width: 32px;
+        height: 32px;
+        font-size: 15px;
+      }
+      .el-pct {
+        font-size: 12px;
+      }
+      .dial-opt {
+        min-height: 34px;
+        min-width: 60px;
+        padding: 4px 7px;
+        font-size: 12px;
+      }
+      .formula-big {
+        font-size: 18px;
+      }
+      .primary-action-btn {
+        min-height: 38px;
+        padding: 6px 14px;
+        font-size: 13px;
+      }
+      .overlay-frame {
+        padding: 16px 18px;
+        gap: 10px;
+      }
+      .overlay-desc {
+        font-size: 13px;
+      }
+      .cta-btn {
+        min-height: 44px;
+        font-size: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Diegetic Gameplay HUD & Console Overlay -->
+  <div id="ui-layer" class="hidden">
+    <div class="hud-bar">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">POD</span>
+          <span class="hud-val amber" id="hud-pod">01 / 10</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">CREDITS</span>
+          <span class="hud-val" id="hud-credits">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">BOOST</span>
+          <span class="hud-val green" id="hud-boost">1.0×</span>
+          <div class="boost-meter-wrap">
+            <div class="boost-meter-fill" id="hud-boost-bar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <button type="button" class="icon-btn" id="btn-mute" aria-label="Toggle audio">SFX ON</button>
+        <button type="button" class="icon-btn" id="btn-help" aria-label="Formula guide">? GUIDE</button>
+      </div>
+    </div>
+
+    <div class="play-grid">
+      <!-- Left Dock Info (Phaser renders containment pod, meteorite core, decoder wheel & clickable vials underneath) -->
+      <div class="left-dock-overlay">
+        <div class="sample-header-plate holo-panel">
+          <span class="sample-code-tag" id="sample-code">METEORITE CORE // SPECIMEN 01</span>
+          <div class="sample-name" id="sample-name">Lunar Quartzite</div>
+          <div class="peak-badge" id="sample-peak">SCANNER PEAK: 60.1 g/mol</div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <div class="active-buff-banner hidden" id="active-buff-banner">BUFF ACTIVE</div>
+          <div class="vial-hint-bar holo-panel" id="vial-hint-bar">
+            <span>Smash workbench vials:</span>
+            <span><i class="vial-dot" style="background:#ffaa33"></i> 2× Credits</span>
+            <span><i class="vial-dot" style="background:#38e8ff"></i> Freeze</span>
+            <span><i class="vial-dot" style="background:#32ff9a"></i> Auto-Cal</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Diegetic Chemistry Console -->
+      <div class="console-shell holo-panel" id="console-shell">
+        <div class="stage-stepper">
+          <div class="stage-pill active" id="step-pill-1"><span class="led"></span>1. MASS → MOLES</div>
+          <div class="stage-pill" id="step-pill-2"><span class="led"></span>2. ÷ SMALLEST</div>
+          <div class="stage-pill" id="step-pill-3"><span class="led"></span>3. SCALE &amp; PEAK</div>
+        </div>
+
+        <div class="stage-guide" id="stage-guide">
+          <strong>STAGE 1:</strong> Convert each element's % mass into moles: <code>moles = mass ÷ atomic mass</code>.
+        </div>
+
+        <div class="elements-list" id="elements-list"></div>
+        <div class="stage3-panel hidden" id="stage3-panel"></div>
+
+        <div class="console-footer">
+          <div class="status-msg" id="status-msg">Select calibrated values, then lock the decoder wheel.</div>
+          <button type="button" class="primary-action-btn" id="btn-lock-stage">LOCK STAGE 1</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay (Rendered over live animated Phaser lab workbench) -->
+  <div class="screen-overlay" id="title-overlay">
+    <div class="overlay-frame">
+      <div class="overlay-eyebrow">DEEP-SPACE ASTRO-CHEMISTRY LAB // CONSOLE 026</div>
+      <h1 class="overlay-title">Astro Chemical Code</h1>
+      <p class="overlay-desc">
+        Crack sealed alien meteorite containment pods by decoding percent composition into empirical and molecular formulas on the 3-stage decoder wheel.
+      </p>
+      <div class="overlay-steps">
+        <div class="step-chip">1. MASS → MOLES<span>Divide % by atomic mass</span></div>
+        <div class="step-chip">2. ÷ SMALLEST<span>Find simplest mole ratio</span></div>
+        <div class="step-chip">3. SCALE &amp; PEAK<span>Match scanner molar mass</span></div>
+      </div>
+      <div class="hud-pill" id="title-highscore-pill" style="margin-top:2px;">
+        <span class="hud-label">BEST CREDITS</span>
+        <span class="hud-val amber" id="title-highscore">0</span>
+      </div>
+      <button type="button" class="cta-btn" id="btn-start">START ANALYSIS</button>
+    </div>
+  </div>
+
+  <!-- Mission Complete Overlay -->
+  <div class="screen-overlay hidden" id="gameover-overlay">
+    <div class="overlay-frame">
+      <div class="overlay-eyebrow" id="gameover-eyebrow">ALL METEORITE PODS DECODED</div>
+      <h1 class="overlay-title" id="gameover-title">Data Uploaded</h1>
+      <p class="overlay-desc" id="gameover-desc">
+        Every alien mineral formula has been transmitted to orbital command. Your calibrated lab analysis is complete.
+      </p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="k">Credits</div>
+          <div class="v" id="go-credits">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="k">Pods Cracked</div>
+          <div class="v" id="go-pods">10 / 10</div>
+        </div>
+        <div class="stat-box">
+          <div class="k">Best Streak</div>
+          <div class="v" id="go-streak">0</div>
+        </div>
+      </div>
+      <button type="button" class="cta-btn" id="btn-restart">NEW EXPEDITION</button>
+    </div>
+  </div>
+
+  <!-- Quick Formula Reference Modal -->
+  <div class="help-modal hidden" id="help-modal">
+    <div class="help-card">
+      <h3>ASTRO-CHEM DECODER GUIDE</h3>
+      <p><strong>Stage 1 (Mass → Moles):</strong> Treat % composition as grams (out of 100g) and divide each element's mass by its atomic mass.</p>
+      <p><strong>Stage 2 (Divide by Smallest):</strong> Divide every mole value by the smallest mole value in the sample to get the raw ratio.</p>
+      <p><strong>Stage 3 (Whole Numbers &amp; Molar Peak):</strong> Multiply fractional ratios (like 1.5 → ×2) to get whole numbers for the <em>Empirical Formula</em>, then scale by the <em>Molecular Factor</em> until your calculated molar mass matches the Scanner Peak!</p>
+      <p><strong>Lab Vials:</strong> Tap or click glowing vials on the workbench to shatter them for 2× Credits, Boost Freeze, or Auto-Calibrate!</p>
+      <button type="button" class="primary-action-btn" id="btn-close-help" style="align-self:flex-end;">RESUME LAB</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

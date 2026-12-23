@@ -1,0 +1,889 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Dome Pressure Panic — Mars Habitat Life-Support</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --terra: #c85a32;
+      --terra-dark: #8e3a1d;
+      --terra-glow: #ff7a45;
+      --cream: #f4efe8;
+      --cream-dim: #d8cfc4;
+      --slate: #1c2930;
+      --slate-panel: rgba(24, 35, 42, 0.90);
+      --slate-border: rgba(244, 239, 232, 0.24);
+      --teal: #35c4b5;
+      --teal-dim: #1d756d;
+      --amber: #f5a623;
+      --danger: #ff3333;
+      --danger-glow: rgba(255, 51, 51, 0.65);
+      --safe: #3bd16f;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #2b1812;
+      font-family: 'ChakraPetch', sans-serif;
+      color: var(--cream);
+    }
+
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #phaser-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #phaser-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay */
+    #hud-root {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #hud-root.hidden {
+      display: none;
+    }
+
+    /* Top Telemetry Strip */
+    .top-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-plate {
+      background: var(--slate-panel);
+      border: 2px solid var(--cream-dim);
+      border-top: 3px solid var(--terra);
+      border-radius: 6px;
+      padding: 6px 10px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+    }
+
+    .sol-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 170px;
+    }
+
+    .sol-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.05em;
+    }
+
+    .weather-pill {
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      background: var(--terra);
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    .weather-pill.night { background: #2c5aa0; }
+    .weather-pill.storm { background: #b84a1e; animation: pulse-amber 1s infinite; }
+    .weather-pill.surge { background: #d47b14; }
+
+    .sol-progress-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .sol-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--teal), var(--amber));
+      transition: width 0.15s linear;
+    }
+
+    /* Live PV = nRT Equation Banner */
+    .equation-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      flex: 1 1 auto;
+      max-width: 490px;
+      padding: 6px 12px;
+    }
+
+    .eq-formula {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cream);
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .eq-formula .var-p { color: #ff8e6e; }
+    .eq-formula .var-v { color: #67d6ff; }
+    .eq-formula .var-n { color: #5ef2a8; }
+    .eq-formula .var-t { color: #ffd166; }
+
+    .eq-values {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--cream-dim);
+    }
+
+    .eq-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    /* Right Status + Audio */
+    .right-status {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .hull-panel {
+      min-width: 145px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hull-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+
+    .hull-bar-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .hull-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--safe);
+      transition: width 0.12s linear, background-color 0.2s;
+    }
+
+    .score-sub {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--cream-dim);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .icon-btn {
+      background: var(--slate-panel);
+      border: 2px solid var(--cream-dim);
+      border-radius: 6px;
+      color: var(--cream);
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 0 10px;
+      min-width: 44px;
+      min-height: 44px;
+      cursor: pointer;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-btn:active { transform: scale(0.95); }
+
+    /* Middle Area: Floating Main Pressure Meter on Right + Alert Banner */
+    .mid-layer {
+      position: relative;
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      pointer-events: none;
+      padding: 6px 0;
+    }
+
+    .alert-toast {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(168, 28, 20, 0.94);
+      border: 2px solid #ff9478;
+      color: #fff;
+      padding: 5px 14px;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      box-shadow: 0 4px 16px rgba(255, 40, 40, 0.45);
+      opacity: 0;
+      transition: opacity 0.2s;
+      white-space: nowrap;
+    }
+
+    .alert-toast.visible {
+      opacity: 1;
+    }
+
+    .alert-toast.info {
+      background: rgba(24, 92, 88, 0.94);
+      border-color: var(--teal);
+      box-shadow: 0 4px 14px rgba(53, 196, 181, 0.35);
+    }
+
+    /* Prominent Main Pressure Meter */
+    .pressure-meter {
+      width: 112px;
+      background: var(--slate-panel);
+      border: 2px solid var(--cream);
+      border-radius: 8px;
+      padding: 8px 8px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .pressure-meter.caution {
+      border-color: var(--amber);
+      box-shadow: 0 0 14px rgba(245, 166, 35, 0.45);
+    }
+
+    .pressure-meter.danger {
+      border-color: var(--danger);
+      background: rgba(95, 12, 12, 0.94);
+      animation: danger-shake 0.16s infinite, danger-pulse 0.42s infinite;
+    }
+
+    .pm-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--cream-dim);
+      text-transform: uppercase;
+    }
+
+    .pm-readout {
+      font-family: 'SpaceMono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--safe);
+      line-height: 1.05;
+      text-align: center;
+    }
+
+    .pm-unit {
+      font-size: 11px;
+      color: var(--cream-dim);
+      font-family: 'SpaceMono', monospace;
+    }
+
+    .pm-gauge-wrap {
+      position: relative;
+      width: 34px;
+      height: 128px;
+      background: #10181d;
+      border: 2px solid rgba(244, 239, 232, 0.35);
+      border-radius: 17px;
+      overflow: hidden;
+    }
+
+    /* Safe zone band (75-125 kPa out of 0-180 kPa => 41.6% to 69.4% from bottom) */
+    .pm-safe-band {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 41.6%;
+      height: 27.8%;
+      background: rgba(59, 209, 111, 0.24);
+      border-top: 2px dashed rgba(59, 209, 111, 0.85);
+      border-bottom: 2px dashed rgba(59, 209, 111, 0.85);
+      z-index: 2;
+    }
+
+    .pm-target-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 56.3%;
+      height: 2px;
+      background: #fff;
+      z-index: 3;
+    }
+
+    .pm-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 56%;
+      background: var(--safe);
+      transition: height 0.08s linear, background-color 0.15s;
+      z-index: 1;
+    }
+
+    .pm-status {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 3px;
+      background: rgba(59, 209, 111, 0.2);
+      color: var(--safe);
+    }
+
+    .pressure-meter.caution .pm-readout,
+    .pressure-meter.caution .pm-status { color: var(--amber); }
+    .pressure-meter.caution .pm-status { background: rgba(245, 166, 35, 0.22); }
+    .pressure-meter.caution .pm-fill { background: var(--amber); }
+
+    .pressure-meter.danger .pm-readout { color: #ff5c5c; }
+    .pressure-meter.danger .pm-status { background: var(--danger); color: #fff; }
+    .pressure-meter.danger .pm-fill { background: var(--danger); }
+
+    @keyframes danger-shake {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-4px, 2px) rotate(-1.6deg); }
+      40% { transform: translate(4px, -2px) rotate(1.6deg); }
+      60% { transform: translate(-3px, -2px) rotate(-1.2deg); }
+      80% { transform: translate(3px, 2px) rotate(1.2deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+
+    @keyframes danger-pulse {
+      0%, 100% { box-shadow: 0 0 12px var(--danger-glow), inset 0 0 12px rgba(255, 51, 51, 0.35); }
+      50% { box-shadow: 0 0 28px rgba(255, 40, 40, 0.95), inset 0 0 22px rgba(255, 51, 51, 0.75); }
+    }
+
+    @keyframes pulse-amber {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.3); }
+    }
+
+    /* Bottom Control Console Deck */
+    .control-deck {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 1.15fr 0.95fr;
+      gap: 8px;
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      pointer-events: auto;
+    }
+
+    .ctrl-module {
+      background: var(--slate-panel);
+      border: 2px solid var(--cream-dim);
+      border-top: 3px solid var(--terra);
+      border-radius: 7px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.5);
+    }
+
+    .ctrl-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--cream);
+    }
+
+    .ctrl-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--teal);
+    }
+
+    .ctrl-btn-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .sci-btn {
+      flex: 1 1 0;
+      min-height: 44px;
+      padding: 6px 8px;
+      border-radius: 5px;
+      border: 2px solid var(--cream);
+      background: linear-gradient(180deg, #324854 0%, #203038 100%);
+      color: var(--cream);
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+      transition: transform 0.08s, background 0.15s, border-color 0.15s;
+    }
+
+    .sci-btn:active, .sci-btn.active {
+      transform: translateY(1px) scale(0.97);
+    }
+
+    .sci-btn.inject {
+      border-color: var(--teal);
+      background: linear-gradient(180deg, #1d756d 0%, #124c47 100%);
+    }
+
+    .sci-btn.vent {
+      border-color: var(--terra-glow);
+      background: linear-gradient(180deg, #9c4020 0%, #682813 100%);
+    }
+
+    .sci-btn.heater-on {
+      border-color: #ffd166;
+      background: linear-gradient(180deg, #d9781a 0%, #99460d 100%);
+      box-shadow: 0 0 12px rgba(255, 174, 52, 0.55);
+    }
+
+    .sci-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-sub {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+
+    .patch-status-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1.5px dashed rgba(244, 239, 232, 0.35);
+      padding: 4px 6px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cream-dim);
+      line-height: 1.2;
+    }
+
+    .patch-status-box.has-cracks {
+      border-color: var(--amber);
+      background: rgba(245, 166, 35, 0.18);
+      color: #ffd88a;
+      animation: pulse-amber 0.9s infinite;
+    }
+
+    /* Title & End Overlays */
+    .overlay-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(28, 20, 18, 0.45) 0%, rgba(16, 18, 22, 0.82) 100%);
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .overlay-backdrop.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .mission-card {
+      width: min(560px, 94vw);
+      background: rgba(24, 34, 41, 0.94);
+      border: 3px solid var(--cream);
+      border-top: 7px solid var(--terra);
+      border-radius: 10px;
+      padding: 22px 26px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+
+    .badge-kicker {
+      display: inline-block;
+      padding: 3px 10px;
+      background: var(--terra);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      border-radius: 4px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .mission-title {
+      margin: 0 0 8px;
+      font-size: clamp(26px, 4.5vw, 40px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--cream);
+      text-transform: uppercase;
+      line-height: 1.08;
+    }
+
+    .mission-obj {
+      margin: 0 auto 14px;
+      font-size: 15px;
+      line-height: 1.4;
+      color: var(--cream-dim);
+      max-width: 460px;
+    }
+
+    .law-callout {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--teal);
+      background: rgba(53, 196, 181, 0.12);
+      border: 1.5px solid rgba(53, 196, 181, 0.45);
+      border-radius: 6px;
+      padding: 6px 14px;
+      margin-bottom: 16px;
+    }
+
+    .cta-btn {
+      min-width: 210px;
+      min-height: 48px;
+      padding: 10px 26px;
+      background: linear-gradient(180deg, var(--terra-glow) 0%, var(--terra) 100%);
+      border: 2px solid var(--cream);
+      border-radius: 6px;
+      color: #fff;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(200, 90, 50, 0.45);
+    }
+
+    .cta-btn:active { transform: scale(0.97); }
+
+    .end-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--slate-border);
+      border-radius: 6px;
+      padding: 8px 6px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--cream-dim);
+      text-transform: uppercase;
+    }
+
+    .stat-num {
+      font-family: 'SpaceMono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--cream);
+      margin-top: 2px;
+    }
+
+    /* Compact Landscape Phone & Editor Pane Reflow */
+    @media (max-width: 900px), (max-height: 460px) {
+      #hud-root { padding: 6px 8px; }
+      .top-bar { gap: 6px; }
+      .hud-plate { padding: 4px 7px; }
+      .sol-panel { min-width: 138px; }
+      .sol-row { font-size: 12px; }
+      .equation-panel { padding: 4px 8px; }
+      .eq-formula { font-size: 11px; }
+      .eq-values { font-size: 10px; gap: 6px; }
+      .hull-panel { min-width: 116px; }
+      .pressure-meter { width: 88px; padding: 5px 6px; gap: 3px; }
+      .pm-readout { font-size: 16px; }
+      .pm-gauge-wrap { width: 26px; height: 82px; }
+      .control-deck { gap: 5px; }
+      .ctrl-module { padding: 5px 6px; gap: 3px; }
+      .ctrl-head { font-size: 11px; }
+      .ctrl-val { font-size: 11px; }
+      .sci-btn { min-height: 44px; font-size: 12px; padding: 4px 5px; }
+      .btn-sub { font-size: 9px; }
+      .mission-card { padding: 14px 18px; }
+      .mission-obj { font-size: 13px; margin-bottom: 10px; }
+      .law-callout { font-size: 13px; margin-bottom: 12px; padding: 4px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root">
+    <div id="phaser-container"></div>
+
+    <!-- Live Gameplay HUD -->
+    <div id="hud-root" class="hidden">
+      <div class="top-bar">
+        <div class="hud-plate sol-panel">
+          <div class="sol-row">
+            <span id="hud-sol">SOL 1 / 3</span>
+            <span id="hud-weather" class="weather-pill">DUSK</span>
+          </div>
+          <div class="sol-progress-track">
+            <div id="hud-sol-fill" class="sol-progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="hud-plate equation-panel">
+          <div class="eq-formula" id="hud-equation">
+            <span class="var-p">P</span> = (<span class="var-n">n</span>·R·<span class="var-t">T</span>) / <span class="var-v">V</span>
+          </div>
+          <div class="eq-values">
+            <span class="eq-chip"><strong style="color:#5ef2a8">n</strong> <span id="eq-n">4150 mol</span></span>
+            <span class="eq-chip"><strong style="color:#ffd166">T</strong> <span id="eq-t">294 K</span></span>
+            <span class="eq-chip"><strong style="color:#67d6ff">V</strong> <span id="eq-v">100 m³</span></span>
+            <span class="eq-chip"><strong style="color:#ff8e6e">P</strong> <span id="eq-p">101.4 kPa</span></span>
+          </div>
+        </div>
+
+        <div class="right-status">
+          <div class="hud-plate hull-panel">
+            <div class="hull-header">
+              <span>INTEGRITY</span>
+              <span id="hud-hull-pct">100%</span>
+            </div>
+            <div class="hull-bar-track">
+              <div id="hud-hull-fill" class="hull-bar-fill"></div>
+            </div>
+            <div class="score-sub">
+              <span>SCORE <strong id="hud-score">0</strong></span>
+              <span id="hud-ext-temp">EXT 245K</span>
+            </div>
+          </div>
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">SFX</button>
+        </div>
+      </div>
+
+      <div class="mid-layer">
+        <div id="hud-alert" class="alert-toast">HULL PRESSURE CRITICAL</div>
+
+        <div id="pressure-meter" class="pressure-meter">
+          <div class="pm-title">PRESSURE</div>
+          <div class="pm-readout" id="pm-value">101.4</div>
+          <div class="pm-unit">kPa (75-125)</div>
+          <div class="pm-gauge-wrap">
+            <div class="pm-safe-band"></div>
+            <div class="pm-target-line"></div>
+            <div class="pm-fill" id="pm-fill"></div>
+          </div>
+          <div class="pm-status" id="pm-status">NOMINAL</div>
+        </div>
+      </div>
+
+      <div class="control-deck">
+        <div class="ctrl-module">
+          <div class="ctrl-head">
+            <span>GAS MOLES (n)</span>
+            <span class="ctrl-val" id="ctrl-n-val">4150 mol</span>
+          </div>
+          <div class="ctrl-btn-row">
+            <button id="btn-inject" class="sci-btn inject" type="button">
+              <span>+ INJECT</span>
+              <span class="btn-sub">O₂/N₂ [Q]</span>
+            </button>
+            <button id="btn-vent" class="sci-btn vent" type="button">
+              <span>− VENT</span>
+              <span class="btn-sub">RELEASE [E]</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="ctrl-module">
+          <div class="ctrl-head">
+            <span>HEATER (T)</span>
+            <span class="ctrl-val" id="ctrl-t-val">294 K</span>
+          </div>
+          <div class="ctrl-btn-row">
+            <button id="btn-heater" class="sci-btn" type="button">
+              <span id="btn-heater-label">HEATER: OFF</span>
+              <span class="btn-sub">TOGGLE [H]</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="ctrl-module">
+          <div class="ctrl-head">
+            <span>AUX CHAMBERS (V)</span>
+            <span class="ctrl-val" id="ctrl-v-val">100 m³</span>
+          </div>
+          <div class="ctrl-btn-row">
+            <button id="btn-vol-down" class="sci-btn" type="button">
+              <span>− SHRINK</span>
+              <span class="btn-sub">↑P [A]</span>
+            </button>
+            <button id="btn-vol-up" class="sci-btn" type="button">
+              <span>+ EXPAND</span>
+              <span class="btn-sub">↓P [D]</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="ctrl-module">
+          <div class="ctrl-head">
+            <span>HULL SEALANT</span>
+            <span class="ctrl-val" id="ctrl-cracks-val">0 LEAKS</span>
+          </div>
+          <div id="patch-status" class="patch-status-box">
+            DOME INTACT
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title Overlay -->
+    <div id="title-overlay" class="overlay-backdrop">
+      <div class="mission-card">
+        <div class="badge-kicker">ARES BIO-DOME 07 • LIFE SUPPORT</div>
+        <h1 class="mission-title">Dome Pressure Panic</h1>
+        <p class="mission-obj">
+          Keep the Martian greenhouse dome breathable (<strong>75–125 kPa</strong>) through freezing nights and dust storms by balancing moles (n), temperature (T), and volume (V). Drag sealant patches onto micro-cracks before oxygen escapes!
+        </p>
+        <div class="law-callout">PV = nRT &nbsp;→&nbsp; P = (n · 0.008314 · T) / V</div>
+        <div>
+          <button id="btn-start" class="cta-btn" type="button">START SHIFT</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over / Shift Complete Overlay -->
+    <div id="end-overlay" class="overlay-backdrop hidden">
+      <div class="mission-card">
+        <div class="badge-kicker" id="end-kicker">SHIFT REPORT</div>
+        <h2 class="mission-title" id="end-title">DOME BREACHED</h2>
+        <p class="mission-obj" id="end-desc">Pressure exceeded structural limits.</p>
+        <div class="end-stats">
+          <div class="stat-box">
+            <div class="stat-label">SOL REACHED</div>
+            <div class="stat-num" id="end-sol">1 / 3</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">LEAKS SEALED</div>
+            <div class="stat-num" id="end-sealed">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">SCORE</div>
+            <div class="stat-num" id="end-score">0</div>
+          </div>
+        </div>
+        <div>
+          <button id="btn-restart" class="cta-btn" type="button">NEW SHIFT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

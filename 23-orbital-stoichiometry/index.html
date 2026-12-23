@@ -1,0 +1,1138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Orbital Stoichiometry</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-panel: rgba(9, 14, 28, 0.88);
+      --bg-panel-solid: #0a1020;
+      --bg-inset: rgba(5, 9, 18, 0.82);
+      --border-dim: rgba(56, 189, 248, 0.28);
+      --border-bright: rgba(56, 189, 248, 0.72);
+      --cyan: #38e8ff;
+      --amber: #ffaa2b;
+      --lime: #44ff88;
+      --red: #ff4d6d;
+      --text-main: #eaf6ff;
+      --text-muted: #8fb0cc;
+      --font-display: 'Chakra Petch', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #060a14;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    /* Subtle CRT scanline sheen */
+    .crt-scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.08) 0px,
+        rgba(0, 0, 0, 0.08) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      opacity: 0.45;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Shared CRT Panel */
+    .crt-panel {
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-dim);
+      border-radius: 6px;
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(56, 232, 255, 0.06);
+      backdrop-filter: blur(6px);
+    }
+
+    /* Top utility strip */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .top-left-spacer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-left: 44px; /* clear host Play menu on phones */
+    }
+
+    .mission-badge {
+      padding: 6px 12px;
+      font-family: var(--font-display);
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mission-badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--lime);
+      box-shadow: 0 0 8px var(--lime);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .crt-btn {
+      font-family: var(--font-display);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border: 1.5px solid var(--border-bright);
+      background: rgba(12, 24, 46, 0.9);
+      color: var(--text-main);
+      border-radius: 5px;
+      padding: 8px 14px;
+      min-height: 44px;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      font-size: 14px;
+    }
+
+    .crt-btn:hover {
+      background: rgba(24, 48, 84, 0.96);
+      box-shadow: 0 0 14px rgba(56, 232, 255, 0.35);
+    }
+
+    .crt-btn:active {
+      transform: scale(0.96);
+    }
+
+    .crt-btn.primary {
+      background: linear-gradient(180deg, #1698b8 0%, #0d5e7a 100%);
+      border-color: var(--cyan);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(56, 232, 255, 0.35);
+    }
+
+    .crt-btn.primary:hover {
+      background: linear-gradient(180deg, #21b8db 0%, #107698 100%);
+      box-shadow: 0 0 24px rgba(56, 232, 255, 0.55);
+    }
+
+    .crt-btn.ignite {
+      background: linear-gradient(180deg, #ff9914 0%, #c85200 100%);
+      border-color: #ffd166;
+      color: #fff;
+      font-size: 18px;
+      letter-spacing: 0.1em;
+      box-shadow: 0 0 20px rgba(255, 170, 43, 0.45);
+    }
+
+    .crt-btn.ignite.ready {
+      background: linear-gradient(180deg, #1fd168 0%, #0d823d 100%);
+      border-color: var(--lime);
+      box-shadow: 0 0 24px rgba(68, 255, 136, 0.55);
+    }
+
+    .crt-btn.small {
+      padding: 6px 11px;
+      font-size: 13px;
+      min-height: 40px;
+    }
+
+    .crt-btn.active {
+      border-color: var(--lime);
+      color: var(--lime);
+      box-shadow: 0 0 12px rgba(68, 255, 136, 0.3);
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(8, 16, 36, 0.48) 0%, rgba(5, 9, 20, 0.82) 100%);
+    }
+
+    .title-card {
+      max-width: 560px;
+      width: 100%;
+      padding: 28px 28px 24px;
+      text-align: center;
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 40px rgba(56, 232, 255, 0.22), inset 0 0 26px rgba(56, 232, 255, 0.08);
+    }
+
+    .title-kicker {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.2em;
+      color: var(--amber);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      font-family: var(--font-display);
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.05;
+      margin: 0 0 10px;
+      color: #ffffff;
+      text-shadow: 0 0 22px rgba(56, 232, 255, 0.6);
+      letter-spacing: 0.06em;
+    }
+
+    .title-sub {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      margin: 0 0 20px;
+    }
+
+    .title-mission-list {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .mission-chip {
+      background: var(--bg-inset);
+      border: 1.5px solid var(--border-dim);
+      border-radius: 5px;
+      padding: 8px 6px;
+      cursor: pointer;
+      color: var(--text-main);
+      text-align: center;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .mission-chip.selected {
+      border-color: var(--cyan);
+      background: rgba(20, 48, 80, 0.85);
+      box-shadow: 0 0 12px rgba(56, 232, 255, 0.3);
+    }
+
+    .mission-chip .m-num {
+      font-family: var(--font-display);
+      font-size: 12px;
+      color: var(--amber);
+      letter-spacing: 0.08em;
+    }
+
+    .mission-chip .m-name {
+      font-family: var(--font-display);
+      font-size: 13px;
+      margin-top: 2px;
+    }
+
+    .mission-chip .m-grade {
+      font-size: 11px;
+      color: var(--lime);
+      margin-top: 3px;
+      min-height: 14px;
+    }
+
+    #btn-start-game {
+      width: 100%;
+      padding: 14px 20px;
+      font-size: 20px;
+      min-height: 52px;
+    }
+
+    /* Fueling Console Layout */
+    #fueling-layout {
+      flex: 1;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      padding-top: 8px;
+      min-height: 0;
+    }
+
+    .console-panel {
+      width: min(500px, 56vw);
+      max-height: calc(100dvh - 82px);
+      overflow-y: auto;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .eq-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-dim);
+      border-radius: 5px;
+      padding: 9px 12px;
+    }
+
+    .eq-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .eq-formula {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 18px;
+      color: #ffffff;
+      text-align: center;
+      letter-spacing: 0.04em;
+      text-shadow: 0 0 10px rgba(56, 232, 255, 0.35);
+    }
+
+    .eq-meta {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .eq-meta strong {
+      color: var(--cyan);
+    }
+
+    .eq-meta .amber-val {
+      color: var(--amber);
+    }
+
+    /* Ratio Ring + Telemetry Row */
+    .ratio-row {
+      display: grid;
+      grid-template-columns: 118px 1fr;
+      gap: 12px;
+      align-items: center;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-dim);
+      border-radius: 5px;
+      padding: 8px 12px;
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      margin: 0 auto;
+    }
+
+    .ring-wrap svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .ring-status {
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      color: var(--amber);
+    }
+
+    .ring-status.balanced {
+      color: var(--lime);
+      text-shadow: 0 0 10px rgba(68, 255, 136, 0.7);
+    }
+
+    .ring-ratio-num {
+      font-size: 11px;
+      color: var(--text-main);
+      margin-top: 2px;
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+    }
+
+    .stat-cell {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .stat-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-main);
+    }
+
+    .stat-val.good { color: var(--lime); }
+    .stat-val.warn { color: var(--amber); }
+    .stat-val.bad { color: var(--red); }
+
+    /* Tank Controls */
+    .tank-card {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-dim);
+      border-radius: 5px;
+      padding: 8px 10px;
+    }
+
+    .tank-card.fuel { border-left: 3px solid var(--cyan); }
+    .tank-card.ox { border-left: 3px solid var(--amber); }
+
+    .tank-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+
+    .tank-name {
+      font-family: var(--font-display);
+      font-size: 14px;
+      letter-spacing: 0.05em;
+    }
+
+    .tank-card.fuel .tank-name { color: var(--cyan); }
+    .tank-card.ox .tank-name { color: var(--amber); }
+
+    .tank-kg {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 16px;
+      color: #ffffff;
+    }
+
+    .tank-controls-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .step-btn {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+      min-width: 40px;
+      min-height: 36px;
+      padding: 4px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border-dim);
+      background: rgba(16, 28, 52, 0.9);
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .step-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(24, 48, 84, 0.95);
+    }
+
+    .step-btn:active {
+      transform: scale(0.95);
+    }
+
+    input[type="range"].tank-slider {
+      flex: 1;
+      height: 10px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: #132238;
+      border-radius: 5px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .tank-card.fuel input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid #04101d;
+      box-shadow: 0 0 10px var(--cyan);
+    }
+
+    .tank-card.ox input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--amber);
+      border: 2px solid #1a0d00;
+      box-shadow: 0 0 10px var(--amber);
+    }
+
+    /* Formula Reference Drawer */
+    #formula-drawer {
+      background: rgba(8, 18, 36, 0.96);
+      border: 1px solid var(--cyan);
+      border-radius: 5px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #cfe8ff;
+    }
+
+    #formula-drawer h4 {
+      margin: 0 0 6px;
+      font-family: var(--font-display);
+      font-size: 13px;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    #formula-drawer ul {
+      margin: 0;
+      padding-left: 16px;
+    }
+
+    /* Flight Telemetry HUD */
+    #flight-hud {
+      position: fixed;
+      top: max(60px, calc(env(safe-area-inset-top) + 50px));
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 28px);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .flight-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      padding: 8px 16px;
+      max-width: 780px;
+      width: 100%;
+    }
+
+    .flight-metric {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 96px;
+    }
+
+    .flight-metric .label {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .flight-metric .val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--cyan);
+    }
+
+    .fuel-bar-wrap {
+      width: 130px;
+      height: 10px;
+      background: #101b30;
+      border: 1px solid var(--border-dim);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+
+    .fuel-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--lime));
+      transition: width 0.06s linear;
+    }
+
+    /* Countdown Center Banner */
+    #countdown-banner {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .countdown-num {
+      font-family: var(--font-display);
+      font-size: clamp(54px, 10vw, 96px);
+      color: var(--amber);
+      text-shadow: 0 0 30px rgba(255, 170, 43, 0.8);
+      letter-spacing: 0.06em;
+    }
+
+    .countdown-sub {
+      font-size: 15px;
+      letter-spacing: 0.2em;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    /* Sub-Orbital Bounce Control */
+    #bounce-panel {
+      align-self: center;
+      max-width: 480px;
+      width: 100%;
+      padding: 14px 18px;
+      border-color: var(--amber);
+      text-align: center;
+      margin-bottom: 12px;
+      box-shadow: 0 0 28px rgba(255, 170, 43, 0.3);
+    }
+
+    .bounce-title {
+      font-family: var(--font-display);
+      font-size: 18px;
+      color: var(--amber);
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    .bounce-desc {
+      font-size: 12px;
+      color: var(--text-main);
+      margin-bottom: 10px;
+    }
+
+    .reserve-bar-wrap {
+      width: 100%;
+      height: 12px;
+      background: #1a1208;
+      border: 1px solid var(--amber);
+      border-radius: 5px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .reserve-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #ff5522, #ffbb33);
+      width: 100%;
+    }
+
+    #btn-reserve-burn {
+      width: 100%;
+      min-height: 52px;
+      font-size: 17px;
+    }
+
+    /* Orbital Docking Controls */
+    #docking-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      width: 100%;
+      gap: 12px;
+      padding-bottom: 4px;
+    }
+
+    .dock-hint-box {
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      max-width: 300px;
+    }
+
+    .dock-hint-box strong {
+      color: var(--cyan);
+    }
+
+    .rcs-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 52px);
+      grid-template-rows: repeat(3, 46px);
+      gap: 6px;
+      padding: 8px;
+    }
+
+    .rcs-btn {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      border: 1.5px solid var(--border-bright);
+      background: rgba(10, 22, 42, 0.9);
+      color: var(--cyan);
+      border-radius: 5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    .rcs-btn:active, .rcs-btn.pressed {
+      background: rgba(56, 232, 255, 0.3);
+      border-color: var(--lime);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(56, 232, 255, 0.6);
+    }
+
+    .rcs-btn.brake {
+      font-size: 11px;
+      color: var(--amber);
+      border-color: var(--amber);
+    }
+
+    /* Result / Summary Modal */
+    #result-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(4, 8, 18, 0.78);
+    }
+
+    .result-card {
+      max-width: 520px;
+      width: 100%;
+      padding: 22px 24px;
+      text-align: center;
+      border: 2px solid var(--cyan);
+    }
+
+    .result-card.abort {
+      border-color: var(--red);
+    }
+
+    .result-grade {
+      font-family: var(--font-display);
+      font-size: 56px;
+      line-height: 1;
+      margin: 6px 0;
+      color: var(--lime);
+      text-shadow: 0 0 24px rgba(68, 255, 136, 0.6);
+    }
+
+    .result-card.abort .result-grade {
+      color: var(--red);
+      text-shadow: 0 0 24px rgba(255, 77, 109, 0.6);
+    }
+
+    .result-title {
+      font-family: var(--font-display);
+      font-size: 22px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .result-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    .result-breakdown {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-dim);
+      border-radius: 5px;
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .rb-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .rb-row .rb-k { color: var(--text-muted); }
+    .rb-row .rb-v { font-weight: 700; color: var(--text-main); }
+
+    .result-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .result-actions .crt-btn {
+      flex: 1;
+    }
+
+    /* Responsive adjustments for phone landscape (844x390) & narrow viewports */
+    @media (max-height: 500px), (max-width: 880px) {
+      #ui-root {
+        padding: 6px 10px;
+      }
+      .crt-btn.small {
+        padding: 4px 9px;
+        font-size: 11px;
+        min-height: 32px;
+      }
+      .mission-badge {
+        padding: 4px 10px;
+        font-size: 12px;
+      }
+      #fueling-layout {
+        padding-top: 4px;
+      }
+      .console-panel {
+        width: min(500px, 64vw);
+        max-height: calc(100dvh - 46px);
+        padding: 7px 10px;
+        gap: 5px;
+      }
+      .eq-box {
+        padding: 5px 8px;
+      }
+      .eq-header {
+        font-size: 9px;
+        margin-bottom: 1px;
+      }
+      .eq-formula { font-size: 14px; }
+      .eq-meta {
+        margin-top: 2px;
+        font-size: 10px;
+        gap: 4px;
+      }
+      .ratio-row {
+        grid-template-columns: 74px 1fr;
+        gap: 8px;
+        padding: 4px 8px;
+      }
+      .ring-wrap { width: 70px; height: 70px; }
+      .ring-status { font-size: 9px; }
+      .ring-ratio-num { font-size: 9px; }
+      .telemetry-grid { gap: 2px 8px; }
+      .stat-label { font-size: 9px; }
+      .stat-val { font-size: 12px; }
+      .tank-card { padding: 4px 8px; }
+      .tank-top { margin-bottom: 3px; }
+      .tank-name { font-size: 11px; }
+      .tank-kg { font-size: 12px; }
+      .step-btn { min-width: 34px; min-height: 28px; font-size: 11px; padding: 2px 4px; }
+      .crt-btn.ignite { font-size: 13px; padding: 6px 10px; min-height: 36px; }
+      .rcs-pad {
+        grid-template-columns: repeat(3, 44px);
+        grid-template-rows: repeat(3, 40px);
+        gap: 4px;
+      }
+      .flight-metric .val { font-size: 15px; }
+      .flight-strip { gap: 8px; padding: 6px 10px; }
+    }
+
+    @media (max-width: 640px) and (orientation: portrait) {
+      #fueling-layout {
+        align-items: flex-end;
+        justify-content: center;
+      }
+      .console-panel {
+        width: 100%;
+        max-height: 62dvh;
+      }
+      .title-mission-list {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div class="crt-scanlines"></div>
+
+  <div id="ui-root">
+    <!-- Top Utility Bar -->
+    <div id="top-bar" class="top-bar hidden">
+      <div class="top-left-spacer">
+        <div class="crt-panel mission-badge interactive">
+          <span class="dot"></span>
+          <span id="hud-mission-label">MISSION 01: ORBITAL RELAY SAT</span>
+        </div>
+      </div>
+      <div class="top-actions interactive">
+        <button id="btn-missions" class="crt-btn small" type="button">MISSIONS</button>
+        <button id="btn-formula" class="crt-btn small" type="button">FORMULA REF</button>
+        <button id="btn-mute" class="crt-btn small" type="button">SFX: ON</button>
+      </div>
+    </div>
+
+    <!-- Flight Telemetry HUD (visible during countdown/ascent/bounce/docking) -->
+    <div id="flight-hud" class="hidden">
+      <div class="crt-panel flight-strip">
+        <div class="flight-metric">
+          <span class="label" id="fm-1-label">ALTITUDE</span>
+          <span class="val" id="fm-1-val">0.0 km</span>
+        </div>
+        <div class="flight-metric">
+          <span class="label" id="fm-2-label">VELOCITY</span>
+          <span class="val" id="fm-2-val">0 m/s</span>
+        </div>
+        <div class="flight-metric">
+          <span class="label" id="fm-3-label">APOAPSIS</span>
+          <span class="val" id="fm-3-val">0 / 200 km</span>
+        </div>
+        <div class="flight-metric">
+          <span class="label" id="fm-4-label">PROPELLANT</span>
+          <div class="fuel-bar-wrap"><div id="fm-fuel-fill" class="fuel-bar-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pre-Launch Fueling Console -->
+    <div id="fueling-layout" class="hidden">
+      <div class="crt-panel console-panel interactive">
+        <div class="eq-box">
+          <div class="eq-header">
+            <span>BALANCED THRUST EQUATION</span>
+            <span id="eq-target-orbit">TARGET ORBIT: 200 KM</span>
+          </div>
+          <div id="eq-formula" class="eq-formula">2 H₂ + O₂ → 2 H₂O</div>
+          <div class="eq-meta">
+            <span id="eq-molar-masses">Molar Mass: <strong>H₂ = 2 g/mol</strong> · <strong class="amber-val">O₂ = 32 g/mol</strong></span>
+            <span>Req. Burn: <strong id="eq-req-burn">900 kg</strong></span>
+          </div>
+        </div>
+
+        <div id="formula-drawer" class="hidden">
+          <h4>Stoichiometry Mass-to-Mass Guide</h4>
+          <ul id="formula-steps"></ul>
+        </div>
+
+        <div class="ratio-row">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="9" />
+              <circle cx="60" cy="60" r="38" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="8" />
+              <circle id="ring-fuel" cx="60" cy="60" r="50" fill="none" stroke="#38e8ff" stroke-width="9" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="157" />
+              <circle id="ring-ox" cx="60" cy="60" r="38" fill="none" stroke="#ffaa2b" stroke-width="8" stroke-linecap="round" stroke-dasharray="238.76" stroke-dashoffset="119" />
+            </svg>
+            <div class="ring-center">
+              <div id="ring-status" class="ring-status">RATIO OFF</div>
+              <div id="ring-ratio-num" class="ring-ratio-num">1 : 8.0</div>
+            </div>
+          </div>
+
+          <div class="telemetry-grid">
+            <div class="stat-cell">
+              <span class="stat-label">EFFECTIVE BURN</span>
+              <span id="stat-burned" class="stat-val">0 / 900 kg</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">EXCESS PENALTY</span>
+              <span id="stat-excess" class="stat-val good">0 kg</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">LIMITING REACTANT</span>
+              <span id="stat-limiting" class="stat-val">NONE</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">EST. APOAPSIS</span>
+              <span id="stat-apoapsis" class="stat-val warn">0 km</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fuel Tank -->
+        <div class="tank-card fuel">
+          <div class="tank-top">
+            <span id="fuel-tank-label" class="tank-name">LIQUID HYDROGEN (H₂)</span>
+            <span id="fuel-tank-kg" class="tank-kg">0 kg</span>
+          </div>
+          <div class="tank-controls-row">
+            <button id="fuel-minus-big" class="step-btn" type="button">-50</button>
+            <button id="fuel-minus" class="step-btn" type="button">-5</button>
+            <input id="fuel-slider" class="tank-slider" type="range" min="0" max="300" step="5" value="0">
+            <button id="fuel-plus" class="step-btn" type="button">+5</button>
+            <button id="fuel-plus-big" class="step-btn" type="button">+50</button>
+          </div>
+        </div>
+
+        <!-- Oxidizer Tank -->
+        <div class="tank-card ox">
+          <div class="tank-top">
+            <span id="ox-tank-label" class="tank-name">LIQUID OXYGEN (O₂)</span>
+            <span id="ox-tank-kg" class="tank-kg">0 kg</span>
+          </div>
+          <div class="tank-controls-row">
+            <button id="ox-minus-big" class="step-btn" type="button">-100</button>
+            <button id="ox-minus" class="step-btn" type="button">-10</button>
+            <input id="ox-slider" class="tank-slider" type="range" min="0" max="1600" step="10" value="0">
+            <button id="ox-plus" class="step-btn" type="button">+10</button>
+            <button id="ox-plus-big" class="step-btn" type="button">+100</button>
+          </div>
+        </div>
+
+        <button id="btn-launch" class="crt-btn ignite" type="button">IGNITION / LAUNCH</button>
+      </div>
+    </div>
+
+    <!-- Countdown Banner -->
+    <div id="countdown-banner" class="hidden">
+      <div id="countdown-num" class="countdown-num">T-3</div>
+      <div id="countdown-sub" class="countdown-sub">MAIN ENGINE START SEQUENCE</div>
+    </div>
+
+    <!-- Sub-Orbital Bounce Emergency Panel -->
+    <div id="bounce-panel" class="crt-panel interactive hidden">
+      <div class="bounce-title">⚠ SUB-ORBITAL BOUNCE DETECTED</div>
+      <div id="bounce-desc" class="bounce-desc">Skimming upper atmosphere! Hold to fire reserve boosters to reach orbit.</div>
+      <div class="reserve-bar-wrap"><div id="reserve-bar-fill" class="reserve-bar-fill"></div></div>
+      <button id="btn-reserve-burn" class="crt-btn ignite" type="button">HOLD TO BURN RESERVE (SPACE)</button>
+    </div>
+
+    <!-- Orbital Docking Controls -->
+    <div id="docking-controls" class="hidden">
+      <div class="crt-panel dock-hint-box">
+        <div id="dock-prompt-text"><strong>WASD / Arrows</strong> or RCS Pad to align nose with station collar. Match speed (&lt; 35 m/s) to lock clamps.</div>
+      </div>
+      <div class="crt-panel rcs-pad interactive">
+        <div></div>
+        <button class="rcs-btn" data-dir="up" type="button">▲</button>
+        <div></div>
+        <button class="rcs-btn" data-dir="left" type="button">◄</button>
+        <button class="rcs-btn brake" data-dir="brake" type="button">STOP</button>
+        <button class="rcs-btn" data-dir="right" type="button">►</button>
+        <div></div>
+        <button class="rcs-btn" data-dir="down" type="button">▼</button>
+        <div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="interactive">
+    <div class="crt-panel title-card">
+      <div class="title-kicker">MISSION CONTROL // PROPULSION CONSOLE</div>
+      <h1 class="title-heading">ORBITAL STOICHIOMETRY</h1>
+      <p class="title-sub">Calculate exact reactant mass ratios from balanced thrust equations, fuel twin cryo-tanks with zero dead-weight excess, survive sub-orbital bounces, and dock in orbit.</p>
+      <div id="title-mission-list" class="title-mission-list"></div>
+      <button id="btn-start-game" class="crt-btn primary" type="button">ENTER LAUNCH CONTROL</button>
+    </div>
+  </div>
+
+  <!-- Result Overlay -->
+  <div id="result-overlay" class="interactive hidden">
+    <div id="result-card" class="crt-panel result-card">
+      <div id="result-title" class="result-title">DOCKING CLAMPS LOCKED</div>
+      <div id="result-grade" class="result-grade">S</div>
+      <div id="result-subtitle" class="result-subtitle">Perfect stoichiometric burn &amp; clean orbital rendezvous!</div>
+      <div id="result-breakdown" class="result-breakdown"></div>
+      <div class="result-actions">
+        <button id="btn-retry-mission" class="crt-btn" type="button">RETRY MISSION</button>
+        <button id="btn-next-mission" class="crt-btn primary" type="button">NEXT MISSION</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
